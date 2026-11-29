@@ -51,6 +51,11 @@ class InventoryService {
     return InventoryItem.fromMap(maps.first);
   }
 
+  /// Alias for searchItems() - returns all items
+  Future<List<InventoryItem>> getAllItems({String? category, String? status}) async {
+    return searchItems(category: category, status: status);
+  }
+
   Future<List<InventoryItem>> searchItems({String? query, String? category, String? status}) async {
     final where = <String>[];
     final args = <dynamic>[];

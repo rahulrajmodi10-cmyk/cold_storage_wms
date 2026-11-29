@@ -95,6 +95,11 @@ class GatepassBarcodeService {
     return Gatepass.fromMap(maps.first);
   }
 
+  /// Alias for getGatepasses() - returns all gatepasses
+  Future<List<Gatepass>> getAllGatepasses({int limit = 100}) async {
+    return getGatepasses(limit: limit);
+  }
+
   Future<List<Gatepass>> getGatepasses({
     String? status,
     int? gatepassTypeId,

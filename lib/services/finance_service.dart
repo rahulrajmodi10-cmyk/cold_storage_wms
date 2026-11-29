@@ -214,6 +214,11 @@ class FinanceService {
     return Invoice.fromMap(maps.first);
   }
 
+  /// Alias for getInvoices() - returns all invoices
+  Future<List<Invoice>> getAllInvoices({int limit = 100}) async {
+    return getInvoices(limit: limit);
+  }
+
   Future<List<Invoice>> getInvoices({
     String? type,
     String? status,

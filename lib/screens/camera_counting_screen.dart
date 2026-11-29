@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../services/camera_ai_service.dart';
 import '../services/gatepass_service.dart';
 import '../models/camera_ai_models.dart';
-import '../models/gatepass_barcode_models.dart';
 
 class CameraCountingScreen extends StatefulWidget {
   final CameraAIService cameraService;
@@ -247,7 +246,7 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
                 if (_activeSession != null) ...[
                   Card(
                     margin: const EdgeInsets.symmetric(horizontal: 16),
-                    color: Colors.blue.withOpacity(0.1),
+                    color: Colors.blue.withValues(alpha: 0.1),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -332,7 +331,7 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
                               final s = _sessions[index];
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: _getStatusColor(s.status).withOpacity(0.2),
+                                  backgroundColor: _getStatusColor(s.status).withValues(alpha: 0.2),
                                   child: Icon(_getSessionIcon(s.sessionType), color: _getStatusColor(s.status)),
                                 ),
                                 title: Text(s.sessionNumber, style: const TextStyle(fontWeight: FontWeight.w600)),

@@ -37,6 +37,11 @@ class LocationService {
     return StorageLocation.fromMap(maps.first);
   }
 
+  /// Alias for listLocations() - returns all locations
+  Future<List<StorageLocation>> getAllLocations() async {
+    return listLocations();
+  }
+
   Future<List<StorageLocation>> listLocations({String? zone}) async {
     final where = zone != null ? 'zone = ?' : null;
     final args = zone != null ? [zone] : null;

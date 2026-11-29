@@ -145,7 +145,7 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
             margin: const EdgeInsets.only(bottom: 12),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: _getStatusColor(gp.status).withOpacity(0.2),
+                backgroundColor: _getStatusColor(gp.status).withValues(alpha: 0.2),
                 child: Icon(Icons.receipt_long, color: _getStatusColor(gp.status)),
               ),
               title: Text(gp.gatepassNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -776,7 +776,7 @@ class _DispatchScheduleTabState extends State<_DispatchScheduleTab> {
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: _getStatusColor(s.status).withOpacity(0.2),
+                          backgroundColor: _getStatusColor(s.status).withValues(alpha: 0.2),
                           child: Icon(Icons.schedule, color: _getStatusColor(s.status)),
                         ),
                         title: Text(s.scheduleNumber, style: const TextStyle(fontWeight: FontWeight.bold)),

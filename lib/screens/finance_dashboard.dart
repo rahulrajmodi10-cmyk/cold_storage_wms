@@ -222,7 +222,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
 
   Widget _buildSummaryCard(String title, double value, Color color, IconData icon) {
     return Card(
-      color: color.withOpacity(0.1),
+      color: color.withValues(alpha: 0.1),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

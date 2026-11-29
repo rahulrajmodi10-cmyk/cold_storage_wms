@@ -7,12 +7,40 @@ import '../services/temperature_service.dart';
 import '../services/finance_service.dart';
 import '../services/logistics_service.dart';
 import '../services/camera_ai_service.dart';
-import '../services/gatepass_barcode_service.dart';
+import '../services/gatepass_service.dart';
+import '../services/gatepass_type_service.dart';
+import '../services/gatepass_item_service.dart';
+import '../services/security_gate_service.dart';
+import '../services/gatepass_vehicle_log_service.dart';
+import '../services/gatepass_approval_service.dart';
+import '../services/dispatch_schedule_service.dart';
+import '../services/loading_bay_service.dart';
+import '../services/barcode_definition_service.dart';
+import '../services/barcode_scan_service.dart';
+import '../services/barcode_service.dart';
+import '../services/batch_scan_session_service.dart';
+import '../services/batch_scan_item_service.dart';
+import '../services/label_print_service.dart';
+import '../services/printer_config_service.dart';
 import '../services/receiving_service.dart';
 import '../services/picking_service.dart';
 import '../services/dispatch_service.dart';
 import '../services/sla_service.dart';
 import '../services/audit_service.dart';
+import '../services/chart_of_accounts_service.dart';
+import '../services/tax_rate_service.dart';
+import '../services/invoice_service.dart';
+import '../services/payment_service.dart';
+import '../services/accounts_receivable_payable_service.dart';
+import '../services/journal_entry_service.dart';
+import '../services/gst_return_service.dart';
+import '../services/purchase_order_service.dart';
+import '../services/sales_order_service.dart';
+import '../services/financial_report_service.dart';
+import '../services/carrier_vehicle_service.dart';
+import '../services/freight_service.dart';
+import '../services/shipment_service.dart';
+import '../services/logistics_analytics_service.dart';
 import 'inventory_dashboard.dart';
 import 'finance_dashboard.dart';
 import 'logistics_dashboard.dart';
@@ -32,12 +60,58 @@ class HomeDashboard extends StatefulWidget {
   final FinanceService financeService;
   final LogisticsService logisticsService;
   final CameraAIService cameraService;
-  final GatepassBarcodeService gatepassService;
+  final GatepassService gatepassService;
   final ReceivingService receivingService;
   final PickingService pickingService;
   final DispatchService dispatchService;
   final SLAService slaService;
   final AuditService auditService;
+
+  // Finance services required by FinanceDashboard
+  final ChartOfAccountsService chartOfAccountsService;
+  final TaxRateService taxRateService;
+  final InvoiceService invoiceService;
+  final PaymentService paymentService;
+  final AccountsReceivableService accountsReceivableService;
+  final AccountsPayableService accountsPayableService;
+  final JournalEntryService journalEntryService;
+  final GSTReturnService gstReturnService;
+  final PurchaseOrderService purchaseOrderService;
+  final SalesOrderService salesOrderService;
+  final FinancialReportService financialReportService;
+
+  // Logistics services required by LogisticsDashboard
+  final CarrierService carrierService;
+  final VehicleService vehicleService;
+  final ShipmentService shipmentService;
+  final ShipmentItemService shipmentItemService;
+  final ShipmentTrackingService shipmentTrackingService;
+  final FreightRateService freightRateService;
+  final FreightBillService freightBillService;
+  final LoadPlanService loadPlanService;
+  final LoadPlanItemService loadPlanItemService;
+  final VehicleMaintenanceService vehicleMaintenanceService;
+  final LogisticsAnalyticsService logisticsAnalyticsService;
+
+  // Gatepass services required by GatepassScreen and GatepassBarcodeService
+  final GatepassTypeService gatepassTypeService;
+  final GatepassItemService gatepassItemService;
+  final SecurityGateService securityGateService;
+  final GatepassVehicleLogService gatepassVehicleLogService;
+  final GatepassApprovalService gatepassApprovalService;
+  final DispatchScheduleService dispatchScheduleService;
+  final LoadingBayService loadingBayService;
+
+  // Barcode services required by BarcodeScannerScreen and GatepassScreen
+  final BarcodeDefinitionService barcodeDefinitionService;
+  final BarcodeService barcodeService;
+  final BarcodeScanService barcodeScanService;
+  final BatchScanSessionService batchScanSessionService;
+  final BatchScanItemService batchScanItemService;
+
+  // Printing services required by BarcodeScannerScreen
+  final LabelPrintJobService labelPrintJobService;
+  final PrinterConfigService printerConfigService;
 
   const HomeDashboard({
     Key? key,
@@ -56,6 +130,45 @@ class HomeDashboard extends StatefulWidget {
     required this.dispatchService,
     required this.slaService,
     required this.auditService,
+    required this.chartOfAccountsService,
+    required this.taxRateService,
+    required this.invoiceService,
+    required this.paymentService,
+    required this.accountsReceivableService,
+    required this.accountsPayableService,
+    required this.journalEntryService,
+    required this.gstReturnService,
+    required this.purchaseOrderService,
+    required this.salesOrderService,
+    required this.financialReportService,
+    required this.carrierService,
+    required this.vehicleService,
+    required this.shipmentService,
+    required this.shipmentItemService,
+    required this.shipmentTrackingService,
+    required this.freightRateService,
+    required this.freightBillService,
+    required this.loadPlanService,
+    required this.loadPlanItemService,
+    required this.vehicleMaintenanceService,
+    required this.logisticsAnalyticsService,
+    // Gatepass services
+    required this.gatepassTypeService,
+    required this.gatepassItemService,
+    required this.securityGateService,
+    required this.gatepassVehicleLogService,
+    required this.gatepassApprovalService,
+    required this.dispatchScheduleService,
+    required this.loadingBayService,
+    // Barcode services
+    required this.barcodeDefinitionService,
+    required this.barcodeService,
+    required this.barcodeScanService,
+    required this.batchScanSessionService,
+    required this.batchScanItemService,
+    // Printing services
+    required this.labelPrintJobService,
+    required this.printerConfigService,
   }) : super(key: key);
 
   @override
@@ -88,10 +201,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     // Location stats
     final locations = await widget.locationService.getAllLocations();
-    final fullLocations = locations.where((l) {
-      if (l.capacity == null) return false;
-      return l.currentUtilization != null && l.currentUtilization! >= l.capacity! * 0.85;
-    }).length;
+    final fullLocations = locations.where((l) => l.currentUtilization >= l.capacity * 0.85).length;
 
     // Finance stats
     int pendingInvoices = 0;
@@ -105,7 +215,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     // Gatepass stats
     int pendingGatepasses = 0;
     try {
-      final gatepasses = await widget.gatepassService.getAllGatepasses();
+      final gatepasses = await widget.gatepassService.getGatepasses();
       pendingGatepasses = gatepasses.where((g) => g.status == 'PENDING' || g.status == 'APPROVED').length;
     } catch (_) {
       // Handle gracefully
@@ -162,7 +272,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: color, size: 24),
@@ -275,7 +385,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
           ),
           CircleAvatar(
-            child: Text(username[0].toUpperCase()),
+            child: Text(widget.username[0].toUpperCase()),
           ),
           const SizedBox(width: 8),
         ],
@@ -286,10 +396,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
           NavigationRail(
             selectedIndex: _currentIndex,
             onDestinationSelected: _navigateToScreen,
-            labelPlacement: NavigationRailLabelPlacement.all,
+            labelType: NavigationRailLabelType.all,
             minWidth: 100,
-            minExtensionSize: 100,
-            groupMargin: const EdgeInsets.symmetric(vertical: 8),
             destinations: const [
               NavigationRailDestination(
                 icon: Icon(Icons.dashboard),
@@ -378,6 +486,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
                     _buildSummaryCard(
+                      context: context,
                       title: 'Total Items',
                       value: stats.totalInventoryItems,
                       icon: Icons.inventory,
@@ -385,6 +494,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       onTap: () => _navigateToScreen(1),
                     ),
                     _buildSummaryCard(
+                      context: context,
                       title: 'In Stock',
                       value: stats.inStockItems,
                       icon: Icons.check_circle,
@@ -392,6 +502,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       onTap: () => _navigateToScreen(1),
                     ),
                     _buildSummaryCard(
+                      context: context,
                       title: 'Expiring Soon',
                       value: stats.expiringSoon,
                       icon: Icons.warning,
@@ -399,6 +510,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       onTap: () => _navigateToScreen(1),
                     ),
                     _buildSummaryCard(
+                      context: context,
                       title: 'Full Locations',
                       value: '${stats.fullLocations}/${stats.totalLocations}',
                       icon: Icons.storage,
@@ -406,6 +518,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       onTap: () {},
                     ),
                     _buildSummaryCard(
+                      context: context,
                       title: 'Pending Gatepasses',
                       value: stats.pendingGatepasses,
                       icon: Icons.drive_eta,
@@ -413,6 +526,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       onTap: () => _navigateToScreen(8),
                     ),
                     _buildSummaryCard(
+                      context: context,
                       title: 'Pending Invoices',
                       value: stats.pendingInvoices,
                       icon: Icons.receipt_long,
@@ -439,36 +553,42 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   childAspectRatio: 0.9,
                   children: [
                     _buildQuickAction(
+                      context: context,
                       title: 'Scan Item',
                       icon: Icons.qr_code,
                       onTap: () => _navigateToScreen(6),
                       color: Colors.blue,
                     ),
                     _buildQuickAction(
+                      context: context,
                       title: 'Add Item',
                       icon: Icons.add_box,
                       onTap: () => _navigateToScreen(1),
                       color: Colors.green,
                     ),
                     _buildQuickAction(
+                      context: context,
                       title: 'Camera Count',
                       icon: Icons.videocam,
                       onTap: () => _navigateToScreen(4),
                       color: Colors.purple,
                     ),
                     _buildQuickAction(
+                      context: context,
                       title: 'Create Gatepass',
                       icon: Icons.drive_eta,
                       onTap: () => _navigateToScreen(5),
                       color: Colors.orange,
                     ),
                     _buildQuickAction(
+                      context: context,
                       title: 'Create Invoice',
                       icon: Icons.receipt,
                       onTap: () => _navigateToScreen(2),
                       color: Colors.indigo,
                     ),
                     _buildQuickAction(
+                      context: context,
                       title: 'Add Party',
                       icon: Icons.person_add,
                       onTap: () => _navigateToScreen(7),
@@ -491,18 +611,57 @@ class _HomeDashboardState extends State<HomeDashboard> {
         inventoryService: widget.inventoryService,
         locationService: widget.locationService,
       ),
-      FinanceDashboard(financeService: widget.financeService),
-      LogisticsDashboard(logisticsService: widget.logisticsService),
+      FinanceDashboard(
+        chartOfAccountsService: widget.chartOfAccountsService,
+        financeService: widget.financeService,
+        taxRateService: widget.taxRateService,
+        invoiceService: widget.invoiceService,
+        paymentService: widget.paymentService,
+        accountsReceivableService: widget.accountsReceivableService,
+        accountsPayableService: widget.accountsPayableService,
+        journalEntryService: widget.journalEntryService,
+        gstReturnService: widget.gstReturnService,
+        purchaseOrderService: widget.purchaseOrderService,
+        salesOrderService: widget.salesOrderService,
+        financialReportService: widget.financialReportService,
+      ),
+      LogisticsDashboard(
+        carrierService: widget.carrierService,
+        vehicleService: widget.vehicleService,
+        shipmentService: widget.shipmentService,
+        shipmentItemService: widget.shipmentItemService,
+        shipmentTrackingService: widget.shipmentTrackingService,
+        freightRateService: widget.freightRateService,
+        freightBillService: widget.freightBillService,
+        loadPlanService: widget.loadPlanService,
+        loadPlanItemService: widget.loadPlanItemService,
+        vehicleMaintenanceService: widget.vehicleMaintenanceService,
+        logisticsAnalyticsService: widget.logisticsAnalyticsService,
+      ),
       CameraCountingScreen(
         cameraService: widget.cameraService,
         gatepassService: widget.gatepassService,
       ),
       GatepassScreen(
+        gatepassTypeService: widget.gatepassTypeService,
         gatepassService: widget.gatepassService,
+        gatepassItemService: widget.gatepassItemService,
+        securityGateService: widget.securityGateService,
+        gatepassVehicleLogService: widget.gatepassVehicleLogService,
+        gatepassApprovalService: widget.gatepassApprovalService,
+        dispatchScheduleService: widget.dispatchScheduleService,
+        loadingBayService: widget.loadingBayService,
         inventoryService: widget.inventoryService,
+        barcodeService: widget.barcodeService,
       ),
       BarcodeScannerScreen(
-        barcodeService: widget.gatepassService,
+        barcodeDefinitionService: widget.barcodeDefinitionService,
+        barcodeService: widget.barcodeService,
+        barcodeScanService: widget.barcodeScanService,
+        batchScanSessionService: widget.batchScanSessionService,
+        batchScanItemService: widget.batchScanItemService,
+        labelPrintJobService: widget.labelPrintJobService,
+        printerConfigService: widget.printerConfigService,
       ),
       PartiesScreen(
         financeService: widget.financeService,

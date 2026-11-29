@@ -11,7 +11,6 @@ import '../services/batch_scan_item_service.dart';
 import '../services/label_print_service.dart';
 import '../services/printer_config_service.dart';
 import '../models/gatepass_barcode_models.dart';
-
 class BarcodeScannerScreen extends StatefulWidget {
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
@@ -304,7 +303,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
           // Last Scan Result
           if (_lastScanResult != null)
             Card(
-              color: _lastScanResult!.status == 'SUCCESS' ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+              color: _lastScanResult!.status == 'SUCCESS' ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -398,7 +397,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
           // Active batch session
           Card(
             margin: const EdgeInsets.all(16),
-            color: Colors.blue.withOpacity(0.1),
+            color: Colors.blue.withValues(alpha: 0.1),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -482,7 +481,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                       final s = _batchSessions[index];
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: _getBatchStatusColor(s.status).withOpacity(0.2),
+                          backgroundColor: _getBatchStatusColor(s.status).withValues(alpha: 0.2),
                           child: Icon(Icons.inventory_2, color: _getBatchStatusColor(s.status)),
                         ),
                         title: Text(s.sessionNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -530,7 +529,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: _getPrintJobStatusColor(job.status).withOpacity(0.2),
+                    backgroundColor: _getPrintJobStatusColor(job.status).withValues(alpha: 0.2),
                     child: Icon(Icons.print, color: _getPrintJobStatusColor(job.status)),
                   ),
                   title: Text(job.jobNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -583,7 +582,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                   final scan = scans[index];
                   return ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: scan.status == 'SUCCESS' ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+                      backgroundColor: scan.status == 'SUCCESS' ? Colors.green.withValues(alpha: 0.2) : Colors.red.withValues(alpha: 0.2),
                       child: Icon(Icons.qr_code, color: scan.status == 'SUCCESS' ? Colors.green : Colors.red),
                     ),
                     title: Text(scan.barcodeValue, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
