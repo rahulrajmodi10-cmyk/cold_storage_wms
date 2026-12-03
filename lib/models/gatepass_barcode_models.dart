@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class GatepassType with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String? description;
@@ -16,9 +16,9 @@ class GatepassType with BaseModel {
   final String? colorCode;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   GatepassType({
     this.id,
@@ -73,7 +73,7 @@ class GatepassType with BaseModel {
 
 class Gatepass with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String gatepassNumber;
   final int gatepassTypeId;
   final String? referenceType; // SALES_ORDER, PURCHASE_ORDER, TRANSFER, RETURN, SCRAP, OTHER
@@ -141,9 +141,9 @@ class Gatepass with BaseModel {
 
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Gatepass({
     this.id,
@@ -309,7 +309,7 @@ class Gatepass with BaseModel {
 
 class GatepassItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int gatepassId;
   final int? itemId;
   final String? description;
@@ -331,9 +331,9 @@ class GatepassItem with BaseModel {
   final String verificationStatus; // PENDING, VERIFIED, SHORT, EXCESS, DAMAGED
   final String? verificationNotes;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   GatepassItem({
     this.id,
@@ -418,7 +418,7 @@ class GatepassItem with BaseModel {
 
 class SecurityGate with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String? gateType; // ENTRY, EXIT, BOTH
@@ -429,9 +429,9 @@ class SecurityGate with BaseModel {
   final String? barrierType; // MANUAL, AUTOMATIC, BOOM, TURNSTILE
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   SecurityGate({
     this.id,
@@ -483,7 +483,7 @@ class SecurityGate with BaseModel {
 
 class GatepassVehicleLog with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int gatepassId;
   final int gateId;
   final String logType; // ENTRY, EXIT
@@ -498,9 +498,9 @@ class GatepassVehicleLog with BaseModel {
   final int timestamp;
   final String? notes;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   GatepassVehicleLog({
     this.id,
@@ -564,7 +564,7 @@ class GatepassVehicleLog with BaseModel {
 
 class GatepassApproval with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int gatepassId;
   final int level;
   final String? approverRole;
@@ -574,9 +574,9 @@ class GatepassApproval with BaseModel {
   final String? comments;
   final int? delegatedTo;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   GatepassApproval({
     this.id,
@@ -625,7 +625,7 @@ class GatepassApproval with BaseModel {
 
 class DispatchSchedule with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String scheduleNumber;
   final int scheduleDate;
   final String? shift; // MORNING, AFTERNOON, NIGHT
@@ -642,9 +642,9 @@ class DispatchSchedule with BaseModel {
   final int priority;
   final int? assignedBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   DispatchSchedule({
     this.id,
@@ -714,7 +714,7 @@ class DispatchSchedule with BaseModel {
 
 class LoadingBay with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String? bayType; // LOADING, UNLOADING, BOTH
@@ -727,9 +727,9 @@ class LoadingBay with BaseModel {
   final int? cameraId;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   LoadingBay({
     this.id,
@@ -791,7 +791,7 @@ class LoadingBay with BaseModel {
 
 class BarcodeDefinition with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String symbology; // CODE128, QR_CODE, DATA_MATRIX, EAN13, UPCA, CODE39
@@ -806,9 +806,9 @@ class BarcodeDefinition with BaseModel {
   final String? errorCorrection; // L, M, Q, H
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   BarcodeDefinition({
     this.id,
@@ -872,7 +872,7 @@ class BarcodeDefinition with BaseModel {
 
 class Barcode with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String barcodeValue;
   final int barcodeTypeId;
   final String entityType; // ITEM, GATEPASS, SHIPMENT, LOCATION, PALLET, BATCH, VEHICLE
@@ -885,9 +885,9 @@ class Barcode with BaseModel {
   final String status; // ACTIVE, VOIDED, REPLACED
   final int? expiresAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Barcode({
     this.id,
@@ -945,7 +945,7 @@ class Barcode with BaseModel {
 
 class BarcodeScan with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int? scanSessionId;
   final String barcodeValue;
   final int? barcodeId;
@@ -963,9 +963,9 @@ class BarcodeScan with BaseModel {
   final String? errorMessage;
   final int timestamp;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   BarcodeScan({
     this.id,
@@ -1038,7 +1038,7 @@ class BarcodeScan with BaseModel {
 
 class BatchScanSession with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String sessionNumber;
   final String? sessionType; // RECEIVING, DISPATCH, TRANSFER, INVENTORY, GATEPASS
   final String? referenceType;
@@ -1054,9 +1054,9 @@ class BatchScanSession with BaseModel {
   final int? completedAt;
   final String? notes;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   BatchScanSession({
     this.id,
@@ -1123,7 +1123,7 @@ class BatchScanSession with BaseModel {
 
 class BatchScanItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int sessionId;
   final String? barcodeValue;
   final int? barcodeId;
@@ -1137,9 +1137,9 @@ class BatchScanItem with BaseModel {
   final int? verifiedBy;
   final int? verifiedAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   BatchScanItem({
     this.id,
@@ -1200,7 +1200,7 @@ class BatchScanItem with BaseModel {
 
 class LabelPrintJob with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String jobNumber;
   final int barcodeDefinitionId;
   final String entityType;
@@ -1220,9 +1220,9 @@ class LabelPrintJob with BaseModel {
   final int? startedAt;
   final int? completedAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   LabelPrintJob({
     this.id,
@@ -1301,7 +1301,7 @@ class LabelPrintJob with BaseModel {
 
 class PrinterConfig with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String? printerType; // ZEBRA_ZPL, DATAMAX_DPL, SATO_SBPL, EPSON_ESCPOS, GENERIC
   final String? connectionType; // USB, NETWORK, BLUETOOTH, SERIAL
@@ -1319,9 +1319,9 @@ class PrinterConfig with BaseModel {
   final int isActive;
   final String? testPrintCommand;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   PrinterConfig({
     this.id,

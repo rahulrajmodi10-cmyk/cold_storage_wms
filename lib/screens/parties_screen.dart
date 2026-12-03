@@ -8,8 +8,7 @@ import 'party_form.dart';
 class PartiesScreen extends StatefulWidget {
   final FinanceService financeService;
 
-  const PartiesScreen({Key? key, required this.financeService})
-      : super(key: key);
+  const PartiesScreen({super.key, required this.financeService});
 
   @override
   State<PartiesScreen> createState() => _PartiesScreenState();

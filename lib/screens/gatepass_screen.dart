@@ -13,7 +13,6 @@ import '../services/loading_bay_service.dart';
 import '../services/inventory_service.dart';
 import '../services/barcode_service.dart';
 import '../models/gatepass_barcode_models.dart';
-import '../models/inventory_item.dart';
 
 class GatepassScreen extends StatefulWidget {
   final GatepassTypeService gatepassTypeService;
@@ -154,7 +153,7 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
                 children: [
                   Text('Type: ${_getTypeName(gp.gatepassTypeId)} | Vehicle: ${gp.vehicleNumber ?? 'N/A'}'),
                   Text('Driver: ${gp.driverName ?? 'N/A'} | ${DateFormat('MMM dd, yyyy HH:mm').format(DateTime.fromMillisecondsSinceEpoch(gp.requestedDate ?? 0))}'),
-                  Text('Items: ${gp.totalItems} | Qty: ${gp.totalQuantity} | Weight: ${gp.totalWeight?.toStringAsFixed(1) ?? '0'} kg'),
+                  Text('Items: ${gp.totalItems} | Qty: ${gp.totalQuantity} | Weight: ${gp.totalWeight.toStringAsFixed(1)} kg'),
                 ],
               ),
               trailing: Column(
@@ -406,7 +405,6 @@ class _GatepassFormState extends State<_GatepassForm> {
   int? _referenceId;
   int? _partyId;
   String _priority = 'NORMAL';
-  int? _vehicleId;
   String _vehicleNumber = '';
   String _vehicleType = '';
   String _driverName = '';
@@ -726,7 +724,6 @@ class _DispatchScheduleTab extends StatefulWidget {
 
 class _DispatchScheduleTabState extends State<_DispatchScheduleTab> {
   List<DispatchSchedule> _schedules = [];
-  List<LoadingBay> _loadingBays = [];
   bool _loading = true;
 
   @override
@@ -738,10 +735,9 @@ class _DispatchScheduleTabState extends State<_DispatchScheduleTab> {
   Future<void> _loadData() async {
     final today = DateTime.now().millisecondsSinceEpoch;
     final schedules = await widget.dispatchScheduleService.getDispatchSchedules(date: today);
-    final bays = await widget.loadingBayService.getLoadingBays();
+    await widget.loadingBayService.getLoadingBays();
     setState(() {
       _schedules = schedules;
-      _loadingBays = bays;
       _loading = false;
     });
   }
@@ -876,7 +872,7 @@ class _GatepassDetailSheet extends StatelessWidget {
                 _buildDetailRow('Destination', gatepass.destinationLocation ?? 'N/A'),
                 _buildDetailRow('Total Items', gatepass.totalItems.toString()),
                 _buildDetailRow('Total Quantity', gatepass.totalQuantity.toString()),
-                _buildDetailRow('Total Weight', '${gatepass.totalWeight?.toStringAsFixed(1) ?? '0'} kg'),
+                _buildDetailRow('Total Weight', '${gatepass.totalWeight.toStringAsFixed(1)} kg'),
                 _buildDetailRow('Total Packages', gatepass.totalPackages.toString()),
                 const Divider(),
                 const Text('Items', style: TextStyle(fontWeight: FontWeight.bold)),

@@ -4,17 +4,18 @@ import 'base_model.dart';
 
 class TemperatureLog with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int itemId;
   final int locationId;
   final double temperature;
   final double humidity;
   final int timestamp;
   final String sensorId;
+  final String status;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   TemperatureLog({
     this.id,
@@ -24,6 +25,7 @@ class TemperatureLog with BaseModel {
     required this.humidity,
     required this.timestamp,
     required this.sensorId,
+    this.status = 'OK',
     this.createdAt,
     this.updatedAt,
   });
@@ -37,6 +39,7 @@ class TemperatureLog with BaseModel {
       'humidity': humidity,
       'timestamp': timestamp,
       'sensor_id': sensorId,
+      'status': status,
     };
   }
 
@@ -49,6 +52,7 @@ class TemperatureLog with BaseModel {
       humidity: (m['humidity'] as num).toDouble(),
       timestamp: m['timestamp'] as int,
       sensorId: m['sensor_id'] as String,
+      status: m['status'] as String? ?? 'OK',
       createdAt: m['created_at'] as int?,
       updatedAt: m['updated_at'] as int?,
     );

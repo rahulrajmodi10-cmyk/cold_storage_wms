@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class InventoryItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String sku;
   final String name;
   final String category;
@@ -18,9 +18,9 @@ class InventoryItem with BaseModel {
   final double? humidity;
   final String status;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   InventoryItem({
     this.id,
@@ -61,11 +61,11 @@ class InventoryItem with BaseModel {
   factory InventoryItem.fromMap(Map<String, dynamic> m) {
     return InventoryItem(
       id: m['id'] as int?,
-      sku: m['sku'] as String,
-      name: m['name'] as String,
-      category: m['category'] as String,
-      quantity: m['quantity'] as int,
-      unit: m['unit'] as String,
+      sku: m['sku'] as String? ?? '',
+      name: m['name'] as String? ?? '',
+      category: m['category'] as String? ?? '',
+      quantity: m['quantity'] as int? ?? 0,
+      unit: m['unit'] as String? ?? '',
       locationId: m['location_id'] as int?,
       expiryDate: m['expiry_date'] as int?,
       minTemp: (m['min_temp'] as num?)?.toDouble(),

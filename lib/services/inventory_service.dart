@@ -1,8 +1,8 @@
 // lib/services/inventory_service.dart
 
 import 'package:sqflite/sqflite.dart';
-import '../models/inventory_item.dart';
 import 'audit_service.dart';
+import '../models/inventory_item.dart';
 
 class InventoryService {
   final Database db;

@@ -2,6 +2,8 @@
 
 /// Centralized entity type strings used across the application
 /// for database references, audit logs, and cross-service relationships
+library;
+
 
 class EntityTypes {
   // Inventory

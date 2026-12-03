@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:cold_storage_wms/services/camera_ai_service.dart';
 import 'package:cold_storage_wms/models/camera_ai_models.dart';
 
@@ -13,158 +14,7 @@ void main() {
   late CameraAIService service;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE camera_devices (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            code TEXT,
-            device_type TEXT,
-            location_id INTEGER,
-            ip_address TEXT,
-            port INTEGER,
-            username TEXT,
-            password_hash TEXT,
-            rtsp_url TEXT,
-            resolution_width INTEGER,
-            resolution_height INTEGER,
-            fps INTEGER,
-            model_path TEXT,
-            model_version TEXT,
-            confidence_threshold REAL,
-            iou_threshold REAL,
-            detection_classes TEXT,
-            count_direction TEXT,
-            roi_coordinates TEXT,
-            calibration_factor REAL,
-            is_active INTEGER DEFAULT 1,
-            last_heartbeat INTEGER,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE counting_sessions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_number TEXT,
-            camera_id INTEGER NOT NULL,
-            reference_type TEXT,
-            reference_id INTEGER,
-            session_type TEXT,
-            status TEXT DEFAULT 'IN_PROGRESS',
-            ai_count INTEGER DEFAULT 0,
-            manual_count INTEGER,
-            verified_count INTEGER,
-            discrepancy INTEGER DEFAULT 0,
-            discrepancy_percent REAL DEFAULT 0,
-            start_time INTEGER,
-            end_time INTEGER,
-            duration_seconds INTEGER,
-            operator_id INTEGER,
-            verified_by INTEGER,
-            verified_at INTEGER,
-            notes TEXT,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE detection_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL,
-            frame_timestamp INTEGER NOT NULL,
-            track_id INTEGER,
-            class_name TEXT,
-            confidence REAL,
-            bbox_x REAL,
-            bbox_y REAL,
-            bbox_width REAL,
-            bbox_height REAL,
-            centroid_x REAL,
-            centroid_y REAL,
-            direction TEXT,
-            counted INTEGER DEFAULT 0,
-            count_timestamp INTEGER,
-            image_path TEXT,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE ml_models (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            version TEXT,
-            model_type TEXT,
-            framework TEXT,
-            input_width INTEGER,
-            input_height INTEGER,
-            input_channels INTEGER,
-            classes TEXT,
-            model_file_path TEXT,
-            label_file_path TEXT,
-            metrics_json TEXT,
-            training_data_info TEXT,
-            is_active INTEGER DEFAULT 1,
-            deployed_at INTEGER,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE camera_alerts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            camera_id INTEGER NOT NULL,
-            alert_type TEXT,
-            severity TEXT,
-            message TEXT,
-            session_id INTEGER,
-            detection_event_id INTEGER,
-            acknowledged INTEGER DEFAULT 0,
-            acknowledged_by INTEGER,
-            acknowledged_at INTEGER,
-            resolved INTEGER DEFAULT 0,
-            resolved_by INTEGER,
-            resolved_at INTEGER,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE count_verifications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL,
-            verification_type TEXT,
-            verifier_id INTEGER NOT NULL,
-            original_count INTEGER NOT NULL,
-            verified_count INTEGER NOT NULL,
-            variance INTEGER NOT NULL,
-            variance_percent REAL NOT NULL,
-            status TEXT DEFAULT 'PENDING',
-            verification_notes TEXT,
-            evidence_images TEXT,
-            started_at INTEGER,
-            completed_at INTEGER,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            action TEXT NOT NULL,
-            detail TEXT,
-            entity_type TEXT,
-            entity_id INTEGER,
-            user_id INTEGER,
-            timestamp INTEGER NOT NULL
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     service = CameraAIService(db);
   });
 
@@ -428,7 +278,7 @@ void main() {
 
       final stats = await service.getSessionStats(1);
       expect(stats['total_detections'], 2);
-      expect(stats['avg_confidence'], 0.9);
+      expect(stats['avg_confidence'], closeTo(0.9, 1e-9));
     });
   });
 

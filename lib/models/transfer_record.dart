@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class TransferRecord with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int itemId;
   final int? fromLocation;
   final int? toLocation;
@@ -13,9 +13,9 @@ class TransferRecord with BaseModel {
   final int timestamp;
   final String reason;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   TransferRecord({
     this.id,

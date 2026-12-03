@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class PaymentService extends BaseRepository<Payment> {
-  final Database db;
-  final AuditService auditService;
-
-  PaymentService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  PaymentService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'payments',
           entityType: EntityTypes.payment,
           fromMap: (m) => Payment.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -97,17 +91,12 @@ class PaymentService extends BaseRepository<Payment> {
 
 // Payment Allocation Service
 class PaymentAllocationService extends BaseRepository<PaymentAllocation> {
-  final Database db;
-  final AuditService auditService;
-
-  PaymentAllocationService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  PaymentAllocationService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'payment_allocations',
           entityType: EntityTypes.paymentAllocation,
           fromMap: (m) => PaymentAllocation.fromMap(m),
-          auditService: auditService,
         );
 
   @override

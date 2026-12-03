@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:cold_storage_wms/services/inventory_service.dart';
 import 'package:cold_storage_wms/models/inventory_item.dart';
 
@@ -13,54 +14,7 @@ void main() {
   late InventoryService service;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 2,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE inventory_item (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sku TEXT UNIQUE,
-            name TEXT,
-            category TEXT,
-            quantity INTEGER DEFAULT 0,
-            unit TEXT,
-            location_id INTEGER,
-            expiry_date INTEGER,
-            min_temp REAL,
-            max_temp REAL,
-            current_temp REAL,
-            humidity REAL,
-            status TEXT,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            action TEXT,
-            detail TEXT,
-            timestamp INTEGER,
-            entity_type TEXT,
-            entity_id INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE transfer_record (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id INTEGER,
-            from_location INTEGER,
-            to_location INTEGER,
-            quantity INTEGER,
-            operator_id INTEGER,
-            timestamp INTEGER,
-            reason TEXT
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     service = InventoryService(db);
   });
 

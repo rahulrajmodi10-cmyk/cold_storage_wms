@@ -1,9 +1,9 @@
 // lib/services/temperature_service.dart
 
 import 'package:sqflite/sqflite.dart';
+import 'audit_service.dart';
 import '../models/temperature_log.dart';
 import '../models/inventory_item.dart';
-import 'audit_service.dart';
 
 class TemperatureService {
   final Database db;
@@ -49,10 +49,10 @@ class TemperatureService {
 
     final item = InventoryItem.fromMap(itemMaps.first);
     if (item.minTemp != null && temp < item.minTemp!) {
-      await _createAlert('TEMP_EXCURSION_LOW', 'Temperature ${temp}°C below min ${item.minTemp}°C for item ${item.sku}', 'high', itemId);
+      await _createAlert('TEMP_EXCURSION_LOW', 'Temperature $temp°C below min ${item.minTemp}°C for item ${item.sku}', 'high', itemId);
     }
     if (item.maxTemp != null && temp > item.maxTemp!) {
-      await _createAlert('TEMP_EXCURSION_HIGH', 'Temperature ${temp}°C above max ${item.maxTemp}°C for item ${item.sku}', 'high', itemId);
+      await _createAlert('TEMP_EXCURSION_HIGH', 'Temperature $temp°C above max ${item.maxTemp}°C for item ${item.sku}', 'high', itemId);
     }
   }
 

@@ -8,7 +8,7 @@ class ItemForm extends StatefulWidget {
   final InventoryService inventoryService;
   final InventoryItem? item;
 
-  const ItemForm({Key? key, required this.inventoryService, this.item}) : super(key: key);
+  const ItemForm({super.key, required this.inventoryService, this.item});
 
   @override
   State<ItemForm> createState() => _ItemFormState();
@@ -212,8 +212,10 @@ class _ItemFormState extends State<ItemForm> {
       } else {
         await _service.updateItem(item);
       }
+      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );

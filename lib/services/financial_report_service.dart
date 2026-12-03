@@ -1,10 +1,6 @@
 // lib/services/financial_report_service.dart
 
 import 'package:sqflite/sqflite.dart';
-import '../models/finance_models.dart';
-import 'base_repository.dart';
-import 'audit_service.dart';
-import '../constants/entity_types.dart';
 import 'chart_of_accounts_service.dart';
 import 'accounts_receivable_payable_service.dart';
 
@@ -65,7 +61,7 @@ class FinancialReportService {
     double totalEquity = 0.0;
 
     for (final account in accounts) {
-      double balance = account.openingBalance ?? 0.0;
+      double balance = account.openingBalance;
 
       final result = await db.rawQuery('''
         SELECT

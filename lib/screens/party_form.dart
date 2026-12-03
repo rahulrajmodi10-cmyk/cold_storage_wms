@@ -8,8 +8,7 @@ class PartyForm extends StatefulWidget {
   final FinanceService financeService;
   final Party? party;
 
-  const PartyForm({Key? key, required this.financeService, this.party})
-      : super(key: key);
+  const PartyForm({super.key, required this.financeService, this.party});
 
   @override
   State<PartyForm> createState() => _PartyFormState();

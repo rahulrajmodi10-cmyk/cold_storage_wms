@@ -2,9 +2,12 @@
 
 /// Base mixin for all entity models providing common fields and serialization methods
 mixin BaseModel {
-  int? id;
-  int? createdAt;
-  int? updatedAt;
+  int? get id;
+  set id(int? value);
+  int? get createdAt;
+  set createdAt(int? value);
+  int? get updatedAt;
+  set updatedAt(int? value);
 
   /// Convert base fields to map for database operations
   Map<String, dynamic> baseToMap() {

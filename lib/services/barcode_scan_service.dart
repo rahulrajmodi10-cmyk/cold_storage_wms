@@ -3,18 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class BarcodeScanService extends BaseRepository<BarcodeScan> {
-  BarcodeScanService(Database db, {AuditService? auditService})
+  BarcodeScanService(Database db, {super.auditService})
       : super(
           db: db,
           tableName: 'barcode_scans',
           entityType: EntityTypes.barcodeScan,
           fromMap: (m) => BarcodeScan.fromMap(m),
-          auditService: auditService,
         );
 
   @override

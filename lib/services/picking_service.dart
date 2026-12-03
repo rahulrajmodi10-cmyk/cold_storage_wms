@@ -1,9 +1,9 @@
 // lib/services/picking_service.dart
 
 import 'package:sqflite/sqflite.dart';
+import 'audit_service.dart';
 import 'inventory_service.dart';
 import 'location_service.dart';
-import 'audit_service.dart';
 import '../models/transfer_record.dart';
 
 class PickingService {
@@ -43,7 +43,7 @@ class PickingService {
 
     await auditService.log(
       action: 'pick_request',
-      detail: 'Created pick request for ${quantity} of ${item.sku}',
+      detail: 'Created pick request for $quantity of ${item.sku}',
       entityType: 'inventory_item',
       entityId: itemId,
       userId: userId ?? operatorId,

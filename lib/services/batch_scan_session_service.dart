@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class BatchScanSessionService extends BaseRepository<BatchScanSession> {
-  final Database db;
-  final AuditService auditService;
-
-  BatchScanSessionService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  BatchScanSessionService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'batch_scan_sessions',
           entityType: EntityTypes.batchScanSession,
           fromMap: (m) => BatchScanSession.fromMap(m),
-          auditService: auditService,
         );
 
   @override

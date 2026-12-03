@@ -1,8 +1,8 @@
 // lib/services/location_service.dart
 
 import 'package:sqflite/sqflite.dart';
-import '../models/storage_location.dart';
 import 'audit_service.dart';
+import '../models/storage_location.dart';
 
 class LocationService {
   final Database db;

@@ -3,18 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class PartyService extends BaseRepository<Party> {
-  PartyService(Database db, {AuditService? auditService})
+  PartyService(Database db, {super.auditService})
       : super(
           db: db,
           tableName: 'parties',
           entityType: EntityTypes.party,
           fromMap: (m) => Party.fromMap(m),
-          auditService: auditService,
         );
 
   @override

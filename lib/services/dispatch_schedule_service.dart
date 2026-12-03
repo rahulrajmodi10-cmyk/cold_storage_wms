@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class DispatchScheduleService extends BaseRepository<DispatchSchedule> {
-  final Database db;
-  final AuditService auditService;
-
-  DispatchScheduleService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  DispatchScheduleService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'dispatch_schedules',
           entityType: EntityTypes.dispatchSchedule,
           fromMap: (m) => DispatchSchedule.fromMap(m),
-          auditService: auditService,
         );
 
   @override

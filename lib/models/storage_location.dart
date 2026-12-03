@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class StorageLocation with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String rackId;
   final String shelfId;
   final String binId;
@@ -12,9 +12,9 @@ class StorageLocation with BaseModel {
   final double capacity;
   final double currentUtilization;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   StorageLocation({
     this.id,

@@ -2,14 +2,18 @@
 
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:crypto/crypto.dart';
 
 import 'package:cold_storage_wms/services/auth_service.dart';
 import 'package:cold_storage_wms/services/audit_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
@@ -18,41 +22,7 @@ void main() {
   late AuditService auditService;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE,
-            password_hash TEXT,
-            role TEXT,
-            face_embedding BLOB
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE otps (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            code TEXT,
-            expires_at INTEGER,
-            verified INTEGER DEFAULT 0
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            action TEXT,
-            detail TEXT,
-            timestamp INTEGER,
-            entity_type TEXT,
-            entity_id INTEGER
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     auditService = AuditService(db);
     service = AuthService(db, auditService: auditService);
   });
@@ -66,10 +36,10 @@ void main() {
     test('verifyPassword returns true for valid credentials', () async {
       // Create a test user with PBKDF2 hash
       // Format: iterations:salt:hash (base64)
-      final password = 'testpassword123';
+      const password = 'testpassword123';
       final salt = utf8.encode('testsalt');
       final saltBase64 = base64.encode(salt);
-      final iterations = 10000;
+      const iterations = 10000;
 
       // Compute expected hash using the same PBKDF2 implementation
       final expectedHash = _computePbkdf2(
@@ -93,7 +63,7 @@ void main() {
     test('verifyPassword returns false for invalid password', () async {
       final salt = utf8.encode('testsalt');
       final saltBase64 = base64.encode(salt);
-      final iterations = 10000;
+      const iterations = 10000;
       final hashBase64 = base64.encode(List.generate(32, (i) => i));
       final storedHash = '$iterations:$saltBase64:$hashBase64';
 
@@ -109,7 +79,7 @@ void main() {
 
   group('Authentication', () {
     test('authenticate returns user for valid credentials', () async {
-      final password = 'testpassword';
+      const password = 'testpassword';
       final salt = utf8.encode('randomsalt');
       final saltBase64 = base64.encode(salt);
       final hash = _computePbkdf2(utf8.encode(password), salt, 10000, 32);
@@ -133,7 +103,7 @@ void main() {
     });
 
     test('authenticate returns null for invalid password', () async {
-      final password = 'correctpassword';
+      const password = 'correctpassword';
       final salt = utf8.encode('randomsalt');
       final saltBase64 = base64.encode(salt);
       final hash = _computePbkdf2(utf8.encode(password), salt, 10000, 32);

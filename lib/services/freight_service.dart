@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/logistics_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class FreightRateService extends BaseRepository<FreightRate> {
-  final Database db;
-  final AuditService auditService;
-
-  FreightRateService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  FreightRateService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'freight_rates',
           entityType: EntityTypes.freightRate,
           fromMap: (m) => FreightRate.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -71,17 +65,12 @@ class FreightRateService extends BaseRepository<FreightRate> {
 }
 
 class FreightBillService extends BaseRepository<FreightBill> {
-  final Database db;
-  final AuditService auditService;
-
-  FreightBillService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  FreightBillService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'freight_bills',
           entityType: EntityTypes.freightBill,
           fromMap: (m) => FreightBill.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -143,17 +132,12 @@ class FreightBillService extends BaseRepository<FreightBill> {
 }
 
 class LoadPlanService extends BaseRepository<LoadPlan> {
-  final Database db;
-  final AuditService auditService;
-
-  LoadPlanService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  LoadPlanService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'load_plans',
           entityType: EntityTypes.loadPlan,
           fromMap: (m) => LoadPlan.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -211,17 +195,12 @@ class LoadPlanService extends BaseRepository<LoadPlan> {
 }
 
 class LoadPlanItemService extends BaseRepository<LoadPlanItem> {
-  final Database db;
-  final AuditService auditService;
-
-  LoadPlanItemService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  LoadPlanItemService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'load_plan_items',
           entityType: EntityTypes.loadPlanItem,
           fromMap: (m) => LoadPlanItem.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -275,17 +254,12 @@ class LoadPlanItemService extends BaseRepository<LoadPlanItem> {
 }
 
 class VehicleMaintenanceService extends BaseRepository<VehicleMaintenance> {
-  final Database db;
-  final AuditService auditService;
-
-  VehicleMaintenanceService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  VehicleMaintenanceService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'vehicle_maintenance',
           entityType: EntityTypes.vehicleMaintenance,
           fromMap: (m) => VehicleMaintenance.fromMap(m),
-          auditService: auditService,
         );
 
   @override

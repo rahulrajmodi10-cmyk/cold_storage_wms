@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class ChartOfAccount with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String type; // ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
@@ -14,9 +14,9 @@ class ChartOfAccount with BaseModel {
   final double gstRate;
   final double openingBalance;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   ChartOfAccount({
     this.id,
@@ -67,7 +67,7 @@ class ChartOfAccount with BaseModel {
 
 class Party with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String type; // CUSTOMER, VENDOR, BOTH
   final String? gstin;
@@ -84,9 +84,9 @@ class Party with BaseModel {
   final double openingBalance;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Party({
     this.id,
@@ -156,7 +156,7 @@ class Party with BaseModel {
 
 class Invoice with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String invoiceNumber;
   final int invoiceDate;
   final int? dueDate;
@@ -174,9 +174,9 @@ class Invoice with BaseModel {
   final int? referenceId;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Invoice({
     this.id,
@@ -249,7 +249,7 @@ class Invoice with BaseModel {
 
 class InvoiceItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int invoiceId;
   final int? itemId;
   final String? description;
@@ -266,9 +266,9 @@ class InvoiceItem with BaseModel {
   final double igstAmount;
   final double totalAmount;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   InvoiceItem({
     this.id,
@@ -338,7 +338,7 @@ class InvoiceItem with BaseModel {
 
 class Payment with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String paymentNumber;
   final int paymentDate;
   final int partyId;
@@ -354,9 +354,9 @@ class Payment with BaseModel {
   final String status; // POSTED, CLEARED, BOUNCED, CANCELLED
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Payment({
     this.id,
@@ -423,7 +423,7 @@ class Payment with BaseModel {
 
 class BankAccount with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String accountName;
   final String? bankName;
   final String? accountNumber;
@@ -434,9 +434,9 @@ class BankAccount with BaseModel {
   final double currentBalance;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   BankAccount({
     this.id,
@@ -488,7 +488,7 @@ class BankAccount with BaseModel {
 
 class JournalEntry with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String entryNumber;
   final int entryDate;
   final String? narration;
@@ -497,9 +497,9 @@ class JournalEntry with BaseModel {
   final String status; // POSTED, REVERSEVED
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   JournalEntry({
     this.id,
@@ -545,16 +545,16 @@ class JournalEntry with BaseModel {
 
 class JournalEntryLine with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int entryId;
   final int accountId;
   final double debit;
   final double credit;
   final String? narration;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   JournalEntryLine({
     this.id,
@@ -594,7 +594,7 @@ class JournalEntryLine with BaseModel {
 
 class PurchaseOrder with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String poNumber;
   final int poDate;
   final int vendorId;
@@ -606,9 +606,9 @@ class PurchaseOrder with BaseModel {
   final String? narration;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   PurchaseOrder({
     this.id,
@@ -663,7 +663,7 @@ class PurchaseOrder with BaseModel {
 
 class PurchaseOrderItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int poId;
   final int? itemId;
   final String? description;
@@ -675,9 +675,9 @@ class PurchaseOrderItem with BaseModel {
   final double totalAmount;
   final double receivedQuantity;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   PurchaseOrderItem({
     this.id,
@@ -732,7 +732,7 @@ class PurchaseOrderItem with BaseModel {
 
 class SalesOrder with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String soNumber;
   final int soDate;
   final int customerId;
@@ -744,9 +744,9 @@ class SalesOrder with BaseModel {
   final String? narration;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   SalesOrder({
     this.id,
@@ -801,7 +801,7 @@ class SalesOrder with BaseModel {
 
 class SalesOrderItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int soId;
   final int? itemId;
   final String? description;
@@ -813,9 +813,9 @@ class SalesOrderItem with BaseModel {
   final double totalAmount;
   final double deliveredQuantity;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   SalesOrderItem({
     this.id,
@@ -870,7 +870,7 @@ class SalesOrderItem with BaseModel {
 
 class TaxRate with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String type; // CGST, SGST, IGST, CESS
   final double rate;
@@ -878,9 +878,9 @@ class TaxRate with BaseModel {
   final int? effectiveTo;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   TaxRate({
     this.id,
@@ -923,7 +923,7 @@ class TaxRate with BaseModel {
 
 class AccountReceivable with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String arNumber;
   final int partyId;
   final int invoiceId;
@@ -935,9 +935,9 @@ class AccountReceivable with BaseModel {
   final String status; // OPEN, PARTIAL, CLOSED, OVERDUE
   final String? narration;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   AccountReceivable({
     this.id,
@@ -992,7 +992,7 @@ class AccountReceivable with BaseModel {
 
 class AccountPayable with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String apNumber;
   final int partyId;
   final int invoiceId;
@@ -1004,9 +1004,9 @@ class AccountPayable with BaseModel {
   final String status; // OPEN, PARTIAL, CLOSED, OVERDUE
   final String? narration;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   AccountPayable({
     this.id,
@@ -1061,15 +1061,15 @@ class AccountPayable with BaseModel {
 
 class PaymentAllocation with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int paymentId;
   final int invoiceId;
   final double amount;
   final String? narration;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   PaymentAllocation({
     this.id,
@@ -1106,7 +1106,7 @@ class PaymentAllocation with BaseModel {
 
 class GSTReturn with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String returnType; // GSTR1, GSTR3B
   final String period; // YYYY-MM
   final String status; // DRAFT, FILED, AMENDED
@@ -1119,9 +1119,9 @@ class GSTReturn with BaseModel {
   final String? acknowledgementNo;
   final String? jsonData;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   GSTReturn({
     this.id,

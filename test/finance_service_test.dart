@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:cold_storage_wms/services/finance_service.dart';
 import 'package:cold_storage_wms/models/finance_models.dart';
 
@@ -13,74 +14,7 @@ void main() {
   late FinanceService service;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE chart_of_accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            code TEXT NOT NULL,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL,
-            parent_id INTEGER,
-            balance REAL DEFAULT 0,
-            opening_balance REAL DEFAULT 0,
-            is_active INTEGER DEFAULT 1,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE parties (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL,
-            balance REAL DEFAULT 0,
-            is_active INTEGER DEFAULT 1,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE journal_entries (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            entry_number TEXT NOT NULL,
-            entry_date INTEGER NOT NULL,
-            narration TEXT,
-            reference_type TEXT,
-            reference_id INTEGER,
-            status TEXT DEFAULT 'POSTED',
-            created_by INTEGER,
-            posted_at INTEGER,
-            posted_by INTEGER,
-            created_at INTEGER,
-            updated_at INTEGER
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE journal_entry_lines (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            entry_id INTEGER NOT NULL,
-            account_id INTEGER NOT NULL,
-            debit REAL DEFAULT 0,
-            credit REAL DEFAULT 0,
-            narration TEXT
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            action TEXT,
-            detail TEXT,
-            timestamp INTEGER,
-            entity_type TEXT,
-            entity_id INTEGER
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     service = FinanceService(db);
   });
 

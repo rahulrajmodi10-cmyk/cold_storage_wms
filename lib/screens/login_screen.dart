@@ -1,28 +1,53 @@
 // lib/screens/login_screen.dart
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:collection/collection.dart';
-import 'package:crypto/crypto.dart';
-import 'package:crypto/pbkdf2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/auth_service.dart';
+import 'package:sqflite/sqflite.dart';
+import '../service_locator.dart';
 import '../services/inventory_service.dart';
 import '../services/location_service.dart';
 import '../services/temperature_service.dart';
 import '../services/finance_service.dart';
 import '../services/logistics_service.dart';
 import '../services/camera_ai_service.dart';
-import '../services/gatepass_barcode_service.dart';
+import '../services/gatepass_service.dart';
 import '../services/receiving_service.dart';
 import '../services/picking_service.dart';
 import '../services/dispatch_service.dart';
 import '../services/sla_service.dart';
+import '../services/chart_of_accounts_service.dart';
+import '../services/tax_rate_service.dart';
+import '../services/invoice_service.dart';
+import '../services/payment_service.dart';
+import '../services/accounts_receivable_payable_service.dart';
+import '../services/journal_entry_service.dart';
+import '../services/gst_return_service.dart';
+import '../services/purchase_order_service.dart';
+import '../services/sales_order_service.dart';
+import '../services/financial_report_service.dart';
+import '../services/carrier_vehicle_service.dart';
+import '../services/shipment_service.dart';
+import '../services/freight_service.dart';
+import '../services/logistics_analytics_service.dart';
+import '../services/gatepass_item_service.dart';
+import '../services/security_gate_service.dart';
+import '../services/gatepass_vehicle_log_service.dart';
+import '../services/gatepass_approval_service.dart';
+import '../services/dispatch_schedule_service.dart';
+import '../services/loading_bay_service.dart';
+import '../services/gatepass_type_service.dart';
+import '../services/barcode_definition_service.dart';
+import '../services/barcode_service.dart';
+import '../services/barcode_scan_service.dart';
+import '../services/batch_scan_session_service.dart';
+import '../services/batch_scan_item_service.dart';
+import '../services/label_print_service.dart';
+import '../services/printer_config_service.dart';
 import '../services/audit_service.dart';
+import '../services/auth_service.dart';
 import 'home_dashboard.dart';
-import 'package:sqflite/sqflite.dart';
 
 class LoginScreen extends StatefulWidget {
   final Database db;
@@ -48,41 +73,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showOtp = false;
   bool _rememberMe = false;
   String? _errorMessage;
-  int _otpExpiresAt = 0;
   Timer? _otpTimer;
   int _otpCountdown = 0;
 
-  late final InventoryService _inventoryService;
-  late final LocationService _locationService;
-  late final TemperatureService _temperatureService;
-  late final FinanceService _financeService;
-  late final LogisticsService _logisticsService;
-  late final CameraAIService _cameraService;
-  late final GatepassBarcodeService _gatepassService;
-  late final ReceivingService _receivingService;
-  late final PickingService _pickingService;
-  late final DispatchService _dispatchService;
-  late final SLAService _slaService;
+  int? _otpUserId;
 
   @override
   void initState() {
     super.initState();
-    _initializeServices();
     _loadSavedCredentials();
-  }
-
-  void _initializeServices() {
-    _inventoryService = InventoryService(widget.db);
-    _locationService = LocationService(widget.db);
-    _temperatureService = TemperatureService(widget.db);
-    _financeService = FinanceService(widget.db);
-    _logisticsService = LogisticsService(widget.db);
-    _cameraService = CameraAIService(widget.db);
-    _gatepassService = GatepassBarcodeService(widget.db);
-    _receivingService = ReceivingService(widget.db);
-    _pickingService = PickingService(widget.db);
-    _dispatchService = DispatchService(widget.db);
-    _slaService = SLAService(widget.db);
   }
 
   Future<void> _loadSavedCredentials() async {
@@ -141,8 +140,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final role = user['role'] as String;
       final userId = user['id'] as int;
 
-      // Verify password (PBKDF2-HMAC-SHA256)
-      final isValid = await _verifyPassword(password, storedHash);
+      // Verify password (PBKDF2-HMAC-SHA256) via the shared AuthService
+      final auth = widget.authService ?? AuthService(widget.db);
+      final isValid = await auth.verifyPassword(password, storedHash);
       if (!isValid) {
         throw Exception('Invalid username or password');
       }
@@ -152,6 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (hasFace && !_showOtp) {
         // In a real app, trigger face recognition here
         // For now, fall back to OTP
+        _otpUserId = userId;
         _sendOtp(userId);
         return;
       }
@@ -196,17 +197,53 @@ class _LoginScreenState extends State<LoginScreen> {
               userId: userId,
               username: username,
               role: role,
-              inventoryService: _inventoryService,
-              locationService: _locationService,
-              temperatureService: _temperatureService,
-              financeService: _financeService,
-              logisticsService: _logisticsService,
-              cameraService: _cameraService,
-              gatepassService: _gatepassService,
-              receivingService: _receivingService,
-              pickingService: _pickingService,
-              dispatchService: _dispatchService,
-              slaService: _slaService,
+              inventoryService: getIt<InventoryService>(),
+              locationService: getIt<LocationService>(),
+              temperatureService: getIt<TemperatureService>(),
+              financeService: getIt<FinanceService>(),
+              logisticsService: getIt<LogisticsService>(),
+              cameraService: getIt<CameraAIService>(),
+              gatepassService: getIt<GatepassService>(),
+              receivingService: getIt<ReceivingService>(),
+              pickingService: getIt<PickingService>(),
+              dispatchService: getIt<DispatchService>(),
+              slaService: getIt<SLAService>(),
+              chartOfAccountsService: getIt<ChartOfAccountsService>(),
+              taxRateService: getIt<TaxRateService>(),
+              invoiceService: getIt<InvoiceService>(),
+              paymentService: getIt<PaymentService>(),
+              accountsReceivableService: getIt<AccountsReceivableService>(),
+              accountsPayableService: getIt<AccountsPayableService>(),
+              journalEntryService: getIt<JournalEntryService>(),
+              gstReturnService: getIt<GSTReturnService>(),
+              purchaseOrderService: getIt<PurchaseOrderService>(),
+              salesOrderService: getIt<SalesOrderService>(),
+              financialReportService: getIt<FinancialReportService>(),
+              carrierService: getIt<CarrierService>(),
+              vehicleService: getIt<VehicleService>(),
+              shipmentService: getIt<ShipmentService>(),
+              shipmentItemService: getIt<ShipmentItemService>(),
+              shipmentTrackingService: getIt<ShipmentTrackingService>(),
+              freightRateService: getIt<FreightRateService>(),
+              freightBillService: getIt<FreightBillService>(),
+              loadPlanService: getIt<LoadPlanService>(),
+              loadPlanItemService: getIt<LoadPlanItemService>(),
+              vehicleMaintenanceService: getIt<VehicleMaintenanceService>(),
+              logisticsAnalyticsService: getIt<LogisticsAnalyticsService>(),
+              gatepassTypeService: getIt<GatepassTypeService>(),
+              gatepassItemService: getIt<GatepassItemService>(),
+              securityGateService: getIt<SecurityGateService>(),
+              gatepassVehicleLogService: getIt<GatepassVehicleLogService>(),
+              gatepassApprovalService: getIt<GatepassApprovalService>(),
+              dispatchScheduleService: getIt<DispatchScheduleService>(),
+              loadingBayService: getIt<LoadingBayService>(),
+              barcodeDefinitionService: getIt<BarcodeDefinitionService>(),
+              barcodeService: getIt<BarcodeService>(),
+              barcodeScanService: getIt<BarcodeScanService>(),
+              batchScanSessionService: getIt<BatchScanSessionService>(),
+              batchScanItemService: getIt<BatchScanItemService>(),
+              labelPrintJobService: getIt<LabelPrintJobService>(),
+              printerConfigService: getIt<PrinterConfigService>(),
               auditService: widget.authService?.auditService ?? AuditService(widget.db),
             ),
           ),
@@ -218,27 +255,6 @@ class _LoginScreenState extends State<LoginScreen> {
         _isLoading = false;
       });
     }
-  }
-
-  Future<bool> _verifyPassword(String password, String storedHash) async {
-    // PBKDF2-HMAC-SHA256 verification
-    // Format: iterations:salt:hash (base64)
-    final parts = storedHash.split(':');
-    if (parts.length != 3) return false;
-
-    final iterations = int.parse(parts[0]);
-    final salt = base64.decode(parts[1]);
-    final expectedHash = base64.decode(parts[2]);
-
-    // Compute hash using the crypto package's pbkdf2 function
-    final key = pbkdf2(
-      Hmac(sha256, utf8.encode(password)),
-      salt,
-      iterations: iterations,
-      outputLength: 32,
-    );
-
-    return const DeepCollectionEquality().equals(key, expectedHash);
   }
 
   Future<void> _sendOtp(int userId) async {
@@ -263,7 +279,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _showOtp = true;
-      _otpExpiresAt = expiresAt;
       _startOtpCountdown();
     });
   }
@@ -424,7 +439,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Spacer(),
                         if (_showOtp)
                           TextButton(
-                            onPressed: _sendOtp,
+                            onPressed: _otpUserId == null ? null : () => _sendOtp(_otpUserId!),
                             child: const Text('Resend OTP'),
                           ),
                       ],

@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class Carrier with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String? code;
   final String? contactPerson;
@@ -17,9 +17,9 @@ class Carrier with BaseModel {
   final double rating;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Carrier({
     this.id,
@@ -77,7 +77,7 @@ class Carrier with BaseModel {
 
 class Vehicle with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int? carrierId;
   final String registrationNumber;
   final String? vehicleType; // TRUCK, CONTAINER, REEFER, VAN, PICKUP
@@ -97,9 +97,9 @@ class Vehicle with BaseModel {
   final String status; // AVAILABLE, IN_TRANSIT, MAINTENANCE, RETIRED
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Vehicle({
     this.id,
@@ -178,7 +178,7 @@ class Vehicle with BaseModel {
 
 class Route with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String code;
   final String name;
   final String origin;
@@ -189,9 +189,9 @@ class Route with BaseModel {
   final String? routeDescription;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Route({
     this.id,
@@ -243,7 +243,7 @@ class Route with BaseModel {
 
 class RouteStop with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int routeId;
   final int stopOrder;
   final String locationName;
@@ -254,9 +254,9 @@ class RouteStop with BaseModel {
   final int? estimatedDeparture;
   final String? stopType; // PICKUP, DELIVERY, BOTH
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   RouteStop({
     this.id,
@@ -308,7 +308,7 @@ class RouteStop with BaseModel {
 
 class Shipment with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String shipmentNumber;
   final int shipmentDate;
   final String? referenceType; // SALES_ORDER, GATEPASS, TRANSFER
@@ -343,9 +343,9 @@ class Shipment with BaseModel {
   final String? narration;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   Shipment({
     this.id,
@@ -469,7 +469,7 @@ class Shipment with BaseModel {
 
 class ShipmentItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int shipmentId;
   final int? itemId;
   final String? description;
@@ -484,9 +484,9 @@ class ShipmentItem with BaseModel {
   final double loadedQuantity;
   final double deliveredQuantity;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   ShipmentItem({
     this.id,
@@ -550,7 +550,7 @@ class ShipmentItem with BaseModel {
 
 class ShipmentTracking with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int shipmentId;
   final double? latitude;
   final double? longitude;
@@ -565,9 +565,9 @@ class ShipmentTracking with BaseModel {
   final int timestamp;
   final String? source; // GPS, MANUAL, DRIVER_APP
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   ShipmentTracking({
     this.id,
@@ -631,7 +631,7 @@ class ShipmentTracking with BaseModel {
 
 class LoadPlan with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int shipmentId;
   final int vehicleId;
   final int planDate;
@@ -647,9 +647,9 @@ class LoadPlan with BaseModel {
   final int? approvedAt;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   LoadPlan({
     this.id,
@@ -716,7 +716,7 @@ class LoadPlan with BaseModel {
 
 class LoadPlanItem with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int loadPlanId;
   final int shipmentItemId;
   final int? loadOrder;
@@ -727,9 +727,9 @@ class LoadPlanItem with BaseModel {
   final int fragile;
   final String? temperatureZone;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   LoadPlanItem({
     this.id,
@@ -781,7 +781,7 @@ class LoadPlanItem with BaseModel {
 
 class FreightRate with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int? carrierId;
   final int? routeId;
   final String? vehicleType;
@@ -795,9 +795,9 @@ class FreightRate with BaseModel {
   final int? effectiveTo;
   final int isActive;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   FreightRate({
     this.id,
@@ -858,7 +858,7 @@ class FreightRate with BaseModel {
 
 class FreightBill with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String billNumber;
   final int billDate;
   final int carrierId;
@@ -883,9 +883,9 @@ class FreightBill with BaseModel {
   final String? narration;
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   FreightBill({
     this.id,
@@ -979,7 +979,7 @@ class FreightBill with BaseModel {
 
 class VehicleMaintenance with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int vehicleId;
   final String? maintenanceType; // PREVENTIVE, BREAKDOWN, ACCIDENT, INSPECTION
   final String? description;
@@ -991,9 +991,9 @@ class VehicleMaintenance with BaseModel {
   final String status; // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
   final int? createdBy;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   VehicleMaintenance({
     this.id,

@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/logistics_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class CarrierService extends BaseRepository<Carrier> {
-  final Database db;
-  final AuditService auditService;
-
-  CarrierService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  CarrierService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'carriers',
           entityType: EntityTypes.carrier,
           fromMap: (m) => Carrier.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -62,17 +56,12 @@ class CarrierService extends BaseRepository<Carrier> {
 }
 
 class VehicleService extends BaseRepository<Vehicle> {
-  final Database db;
-  final AuditService auditService;
-
-  VehicleService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  VehicleService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'vehicles',
           entityType: EntityTypes.vehicle,
           fromMap: (m) => Vehicle.fromMap(m),
-          auditService: auditService,
         );
 
   @override

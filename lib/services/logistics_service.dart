@@ -1,8 +1,8 @@
 // lib/services/logistics_service.dart
 
 import 'package:sqflite/sqflite.dart';
-import '../models/logistics_models.dart';
 import 'audit_service.dart';
+import '../models/logistics_models.dart';
 
 class LogisticsService {
   final Database db;

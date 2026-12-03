@@ -33,7 +33,6 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
   int? _referenceId;
   int? _expectedCount;
   int _currentCount = 0;
-  Map<String, dynamic> _sessionStats = {};
 
   @override
   void initState() {
@@ -84,6 +83,7 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
     });
 
     _subscribeToCountStream(session.id!);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Started session: ${session.sessionNumber}')),
     );
@@ -96,7 +96,7 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
         setState(() => _currentCount = count);
       },
       onError: (error) {
-        print('Count stream error: $error');
+        debugPrint('Count stream error: $error');
       },
     );
   }
@@ -150,7 +150,10 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
 
   Future<void> _loadSessionStats(int sessionId) async {
     final stats = await widget.cameraService.getSessionStats(sessionId);
-    setState(() => _sessionStats = stats);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Session stats: $stats')),
+    );
   }
 
   @override
@@ -436,6 +439,7 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
     ));
 
     _loadCalibrations();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Calibration saved. Factor: ${factor.toStringAsFixed(4)}')),
     );

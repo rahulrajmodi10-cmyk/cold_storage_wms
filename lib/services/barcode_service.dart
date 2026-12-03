@@ -3,18 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class BarcodeService extends BaseRepository<Barcode> {
-  BarcodeService(Database db, {AuditService? auditService})
+  BarcodeService(Database db, {super.auditService})
       : super(
           db: db,
           tableName: 'barcodes',
           entityType: EntityTypes.barcode,
           fromMap: (m) => Barcode.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -79,7 +77,7 @@ class BarcodeService extends BaseRepository<Barcode> {
     buffer.writeln('Status:${gatepass.status}');
     buffer.writeln('Items:${gatepass.totalItems}');
     buffer.writeln('Qty:${gatepass.totalQuantity}');
-    buffer.writeln('Weight:${gatepass.totalWeight?.toStringAsFixed(1) ?? '0'}');
+    buffer.writeln('Weight:${gatepass.totalWeight.toStringAsFixed(1)}');
     return buffer.toString();
   }
 }

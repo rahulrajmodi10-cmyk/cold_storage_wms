@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/logistics_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class ShipmentService extends BaseRepository<Shipment> {
-  final Database db;
-  final AuditService auditService;
-
-  ShipmentService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  ShipmentService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'shipments',
           entityType: EntityTypes.shipment,
           fromMap: (m) => Shipment.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -131,17 +125,12 @@ class ShipmentService extends BaseRepository<Shipment> {
 }
 
 class ShipmentItemService extends BaseRepository<ShipmentItem> {
-  final Database db;
-  final AuditService auditService;
-
-  ShipmentItemService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  ShipmentItemService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'shipment_items',
           entityType: EntityTypes.shipmentItem,
           fromMap: (m) => ShipmentItem.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -215,17 +204,12 @@ class ShipmentItemService extends BaseRepository<ShipmentItem> {
 }
 
 class ShipmentTrackingService extends BaseRepository<ShipmentTracking> {
-  final Database db;
-  final AuditService auditService;
-
-  ShipmentTrackingService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  ShipmentTrackingService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'shipment_tracking',
           entityType: EntityTypes.shipmentTracking,
           fromMap: (m) => ShipmentTracking.fromMap(m),
-          auditService: auditService,
         );
 
   @override

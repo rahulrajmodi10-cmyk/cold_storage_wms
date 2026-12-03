@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 class CameraDevice with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String code;
   final String? deviceType; // FIXED, MOBILE, HANDHELD, DRONE
@@ -28,9 +28,9 @@ class CameraDevice with BaseModel {
   final int isActive;
   final int? lastHeartbeat;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   CameraDevice({
     this.id,
@@ -121,7 +121,7 @@ class CameraDevice with BaseModel {
 
 class CountingSession with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String sessionNumber;
   final int cameraId;
   final String? referenceType; // GATEPASS, SHIPMENT, RECEIVING, INVENTORY_CHECK
@@ -142,9 +142,9 @@ class CountingSession with BaseModel {
   final int? verifiedAt;
   final String? notes;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   CountingSession({
     this.id,
@@ -226,7 +226,7 @@ class CountingSession with BaseModel {
 
 class DetectionEvent with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int sessionId;
   final int frameTimestamp;
   final int? trackId;
@@ -243,9 +243,9 @@ class DetectionEvent with BaseModel {
   final int? countTimestamp;
   final String? imagePath;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   DetectionEvent({
     this.id,
@@ -315,7 +315,7 @@ class DetectionEvent with BaseModel {
 
 class CountVerification with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int sessionId;
   final String? verificationType; // MANUAL_RECOUNT, SUPERVISOR_APPROVAL, WEIGHT_BASED, BARCODE_MATCH
   final int verifierId;
@@ -329,9 +329,9 @@ class CountVerification with BaseModel {
   final int? startedAt;
   final int? completedAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   CountVerification({
     this.id,
@@ -392,7 +392,7 @@ class CountVerification with BaseModel {
 
 class CameraCalibration with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int cameraId;
   final String? calibrationType; // DISTANCE, COUNT_LINE, ROI, LENS
   final String? referenceObject;
@@ -405,9 +405,9 @@ class CameraCalibration with BaseModel {
   final int isActive;
   final String? notes;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   CameraCalibration({
     this.id,
@@ -465,7 +465,7 @@ class CameraCalibration with BaseModel {
 
 class MLModel with BaseModel {
   @override
-  final int? id;
+  int? id;
   final String name;
   final String version;
   final String? modelType; // YOLO, SSD, EFFICIENTDET, CUSTOM
@@ -481,9 +481,9 @@ class MLModel with BaseModel {
   final int isActive;
   final int? deployedAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   MLModel({
     this.id,
@@ -550,7 +550,7 @@ class MLModel with BaseModel {
 
 class CameraAlert with BaseModel {
   @override
-  final int? id;
+  int? id;
   final int cameraId;
   final String? alertType; // DISCREPANCY, CAMERA_OFFLINE, LOW_CONFIDENCE, OBSTRUCTION, TAMPERING
   final String? severity; // LOW, MEDIUM, HIGH, CRITICAL
@@ -564,9 +564,9 @@ class CameraAlert with BaseModel {
   final int? resolvedBy;
   final int? resolvedAt;
   @override
-  final int? createdAt;
+  int? createdAt;
   @override
-  final int? updatedAt;
+  int? updatedAt;
 
   CameraAlert({
     this.id,

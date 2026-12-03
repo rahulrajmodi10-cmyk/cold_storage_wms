@@ -114,7 +114,7 @@ class HomeDashboard extends StatefulWidget {
   final PrinterConfigService printerConfigService;
 
   const HomeDashboard({
-    Key? key,
+    super.key,
     required this.userId,
     required this.username,
     required this.role,
@@ -169,7 +169,7 @@ class HomeDashboard extends StatefulWidget {
     // Printing services
     required this.labelPrintJobService,
     required this.printerConfigService,
-  }) : super(key: key);
+  });
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -235,7 +235,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Future<void> _loadUnreadAlerts() async {
     try {
       final alerts = await widget.auditService.getRecentAlerts(limit: 20);
-      final unread = alerts.where((a) => a.acknowledged == 0).length;
+      final unread = alerts.where((a) => !a.acknowledged).length;
       if (mounted) {
         setState(() {
           _unreadAlerts = unread;

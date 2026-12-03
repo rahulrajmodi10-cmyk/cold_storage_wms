@@ -10,7 +10,6 @@ import 'package:get_it/get_it.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'screens/inventory_dashboard.dart';
-import 'screens/item_form.dart';
 import 'screens/finance_dashboard.dart';
 import 'screens/logistics_dashboard.dart';
 import 'screens/camera_counting_screen.dart';
@@ -73,9 +72,9 @@ void main() async {
     _setupServiceLocator(db);
     runApp(const ColdStorageWMS());
   } catch (e, stackTrace) {
-    print('=== INITIALIZATION ERROR ===');
-    print('Error: $e');
-    print('Stack trace: $stackTrace');
+    debugPrint('=== INITIALIZATION ERROR ===');
+    debugPrint('Error: $e');
+    debugPrint('Stack trace: $stackTrace');
     runApp(ErrorApp(error: e.toString(), stackTrace: stackTrace.toString()));
   }
 }

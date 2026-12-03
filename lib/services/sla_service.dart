@@ -26,7 +26,7 @@ class SLAService {
     final now = DateTime.now().millisecondsSinceEpoch;
 
     // Picking SLA: pick requests older than 2 hours and not completed
-    final twoHoursAgo = now - Duration(hours: 2).inMilliseconds;
+    final twoHoursAgo = now - const Duration(hours: 2).inMilliseconds;
     final picks = await db.query('transfer_record', where: "reason = ? AND timestamp < ?", whereArgs: ['pick_request', twoHoursAgo]);
     for (final p in picks) {
       await db.insert('alert', {
@@ -46,7 +46,7 @@ class SLAService {
     }
 
     // Expiry alerts: notify 48 hours before expiry
-    final soon = now + Duration(hours: 48).inMilliseconds;
+    final soon = now + const Duration(hours: 48).inMilliseconds;
     final expiring = await db.query('inventory_item', where: 'expiry_date IS NOT NULL AND expiry_date < ?', whereArgs: [soon]);
     for (final e in expiring) {
       await db.insert('alert', {

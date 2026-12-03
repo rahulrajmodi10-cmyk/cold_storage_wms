@@ -11,10 +11,10 @@ class InventoryDashboard extends StatefulWidget {
   final LocationService locationService;
 
   const InventoryDashboard({
-    Key? key,
+    super.key,
     required this.inventoryService,
     required this.locationService,
-  }) : super(key: key);
+  });
 
   @override
   State<InventoryDashboard> createState() => _InventoryDashboardState();

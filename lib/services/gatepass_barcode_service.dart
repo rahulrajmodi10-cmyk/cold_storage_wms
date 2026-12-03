@@ -3,8 +3,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
-import '../models/gatepass_barcode_models.dart';
 import 'audit_service.dart';
+import '../models/gatepass_barcode_models.dart';
 
 class GatepassBarcodeService {
   final Database db;

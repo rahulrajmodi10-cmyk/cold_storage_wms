@@ -6,6 +6,7 @@ import 'migration_002_finance.dart';
 import 'migration_003_logistics.dart';
 import 'migration_004_camera_ai.dart';
 import 'migration_005_gatepass_barcode.dart';
+import 'migration_006_schema_alignment.dart';
 
 /// Migration registry - centralizes all database migrations
 /// Each migration has an up() and down() method for forward/backward compatibility
@@ -17,6 +18,7 @@ class MigrationRegistry {
     Migration(3, Migration003Logistics.up, Migration003Logistics.down),
     Migration(4, Migration004CameraAI.up, Migration004CameraAI.down),
     Migration(5, Migration005GatepassBarcode.up, Migration005GatepassBarcode.down),
+    Migration(6, Migration006SchemaAlignment.up, Migration006SchemaAlignment.down),
   ];
 
   /// Get all migrations

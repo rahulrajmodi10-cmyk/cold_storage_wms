@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class SalesOrderService extends BaseRepository<SalesOrder> {
-  final Database db;
-  final AuditService auditService;
-
-  SalesOrderService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  SalesOrderService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'sales_orders',
           entityType: EntityTypes.salesOrder,
           fromMap: (m) => SalesOrder.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -93,17 +87,12 @@ class SalesOrderService extends BaseRepository<SalesOrder> {
 }
 
 class SalesOrderItemService extends BaseRepository<SalesOrderItem> {
-  final Database db;
-  final AuditService auditService;
-
-  SalesOrderItemService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  SalesOrderItemService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'sales_order_items',
           entityType: EntityTypes.salesOrderItem,
           fromMap: (m) => SalesOrderItem.fromMap(m),
-          auditService: auditService,
         );
 
   @override

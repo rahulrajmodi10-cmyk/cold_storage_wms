@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:cold_storage_wms/services/location_service.dart';
 import 'package:cold_storage_wms/models/storage_location.dart';
 
@@ -13,34 +14,7 @@ void main() {
   late LocationService service;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE storage_location (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            rack_id TEXT,
-            shelf_id TEXT,
-            bin_id TEXT,
-            zone TEXT,
-            capacity REAL,
-            current_utilization REAL
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            action TEXT,
-            detail TEXT,
-            timestamp INTEGER,
-            entity_type TEXT,
-            entity_id INTEGER
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     service = LocationService(db);
   });
 

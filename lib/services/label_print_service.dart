@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class LabelPrintJobService extends BaseRepository<LabelPrintJob> {
-  final Database db;
-  final AuditService auditService;
-
-  LabelPrintJobService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  LabelPrintJobService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'label_print_jobs',
           entityType: EntityTypes.labelPrintJob,
           fromMap: (m) => LabelPrintJob.fromMap(m),
-          auditService: auditService,
         );
 
   @override

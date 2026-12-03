@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/logistics_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class RouteService extends BaseRepository<Route> {
-  final Database db;
-  final AuditService auditService;
-
-  RouteService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  RouteService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'routes',
           entityType: EntityTypes.route,
           fromMap: (m) => Route.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -62,17 +56,12 @@ class RouteService extends BaseRepository<Route> {
 }
 
 class RouteStopService extends BaseRepository<RouteStop> {
-  final Database db;
-  final AuditService auditService;
-
-  RouteStopService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  RouteStopService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'route_stops',
           entityType: EntityTypes.routeStop,
           fromMap: (m) => RouteStop.fromMap(m),
-          auditService: auditService,
         );
 
   @override

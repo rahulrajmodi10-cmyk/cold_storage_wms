@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class JournalEntryService extends BaseRepository<JournalEntry> {
-  final Database db;
-  final AuditService auditService;
-
-  JournalEntryService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  JournalEntryService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'journal_entries',
           entityType: EntityTypes.journalEntry,
           fromMap: (m) => JournalEntry.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -92,17 +86,12 @@ class JournalEntryService extends BaseRepository<JournalEntry> {
 }
 
 class JournalEntryLineService extends BaseRepository<JournalEntryLine> {
-  final Database db;
-  final AuditService auditService;
-
-  JournalEntryLineService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  JournalEntryLineService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'journal_entry_lines',
           entityType: EntityTypes.journalEntryLine,
           fromMap: (m) => JournalEntryLine.fromMap(m),
-          auditService: auditService,
         );
 
   @override

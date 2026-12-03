@@ -44,14 +44,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
   bool _loading = true;
 
   // Single scan
-  String _lastScannedValue = '';
   BarcodeScan? _lastScanResult;
   String _scanType = 'RECEIVING';
   int? _scanLocationId;
 
   // Batch scan
   BatchScanSession? _activeBatchSession;
-  List<BatchScanItem> _batchItems = [];
+  final List<BatchScanItem> _batchItems = [];
   String _batchSessionType = 'RECEIVING';
   int? _batchReferenceId;
 
@@ -102,9 +101,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
     );
 
     await widget.barcodeScanService.logBarcodeScan(scan);
+    if (!mounted) return;
 
     setState(() {
-      _lastScannedValue = value;
       _lastScanResult = scan;
     });
 
@@ -316,7 +315,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                           color: _lastScanResult!.status == 'SUCCESS' ? Colors.green : Colors.orange,
                         ),
                         const SizedBox(width: 8),
-                        Text('Last Scan Result', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const Text('Last Scan Result', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -721,6 +720,7 @@ class _PrintJobDialogState extends State<_PrintJobDialog> {
         ElevatedButton(
           onPressed: () async {
             if (_selectedDefinition == null) return;
+            final navigator = Navigator.of(context);
             await widget.labelPrintJobService.createLabelPrintJob(LabelPrintJob(
               jobNumber: 'PRINT-${DateTime.now().millisecondsSinceEpoch}',
               barcodeDefinitionId: _selectedDefinition!.id!,
@@ -733,7 +733,8 @@ class _PrintJobDialogState extends State<_PrintJobDialog> {
               requestedBy: 1,
             ));
             widget.onCreated();
-            Navigator.pop(context);
+            if (!mounted) return;
+            navigator.pop();
           },
           child: const Text('Create'),
         ),

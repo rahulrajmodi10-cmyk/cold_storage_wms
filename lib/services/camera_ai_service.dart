@@ -3,8 +3,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:sqflite/sqflite.dart';
-import '../models/camera_ai_models.dart';
 import 'audit_service.dart';
+import '../models/camera_ai_models.dart';
 
 class CameraAIService {
   final Database db;

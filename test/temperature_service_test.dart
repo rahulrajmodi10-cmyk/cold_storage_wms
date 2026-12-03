@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:test/test.dart';
+import 'helpers/test_db.dart';
 import 'package:cold_storage_wms/services/temperature_service.dart';
 import 'package:cold_storage_wms/models/temperature_log.dart';
 
@@ -13,43 +14,7 @@ void main() {
   late TemperatureService service;
 
   setUp(() async {
-    db = await openDatabase(
-      inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE temperature_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id INTEGER NOT NULL,
-            location_id INTEGER,
-            temperature REAL NOT NULL,
-            humidity REAL,
-            timestamp INTEGER NOT NULL,
-            sensor_id TEXT NOT NULL,
-            status TEXT DEFAULT 'OK'
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE inventory_item (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sku TEXT NOT NULL,
-            min_temp REAL,
-            max_temp REAL
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE alert (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            type TEXT NOT NULL,
-            severity TEXT NOT NULL,
-            message TEXT NOT NULL,
-            target_id INTEGER,
-            acknowledged INTEGER DEFAULT 0,
-            created_at INTEGER NOT NULL
-          )
-        ''');
-      },
-    );
+    db = await createTestDatabase();
     service = TemperatureService(db);
   });
 

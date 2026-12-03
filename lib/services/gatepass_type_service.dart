@@ -3,22 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/gatepass_barcode_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class GatepassTypeService extends BaseRepository<GatepassType> {
-  final Database db;
-  final AuditService auditService;
-
-  GatepassTypeService(this.db, {AuditService? auditService})
-      : auditService = auditService ?? AuditService(db),
-        super(
+  GatepassTypeService(Database db, {super.auditService})
+        : super(
           db: db,
           tableName: 'gatepass_types',
           entityType: EntityTypes.gatepassType,
           fromMap: (m) => GatepassType.fromMap(m),
-          auditService: auditService,
         );
 
   @override

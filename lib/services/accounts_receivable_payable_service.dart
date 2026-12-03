@@ -3,18 +3,16 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
-import 'audit_service.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 
 class AccountsReceivableService extends BaseRepository<AccountReceivable> {
-  AccountsReceivableService(Database db, {AuditService? auditService})
+  AccountsReceivableService(Database db, {super.auditService})
       : super(
           db: db,
           tableName: 'accounts_receivable',
           entityType: EntityTypes.accountsReceivable,
           fromMap: (m) => AccountReceivable.fromMap(m),
-          auditService: auditService,
         );
 
   @override
@@ -57,13 +55,12 @@ class AccountsReceivableService extends BaseRepository<AccountReceivable> {
 }
 
 class AccountsPayableService extends BaseRepository<AccountPayable> {
-  AccountsPayableService(Database db, {AuditService? auditService})
+  AccountsPayableService(Database db, {super.auditService})
       : super(
           db: db,
           tableName: 'accounts_payable',
           entityType: EntityTypes.accountsPayable,
           fromMap: (m) => AccountPayable.fromMap(m),
-          auditService: auditService,
         );
 
   @override
