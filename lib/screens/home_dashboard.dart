@@ -52,6 +52,7 @@ import 'barcode_scanner_screen.dart';
 import 'camera_counting_screen.dart';
 import 'parties_screen.dart';
 import 'alerts_screen.dart';
+import 'operations_screen.dart';
 import 'login_screen.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -444,7 +445,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               builder: (context) => IconButton(
                 icon: _buildAlertBadge(),
                 onPressed: () {
-                  _navigateToScreen(8);
+                  _navigateToScreen(9);
                 },
               ),
             ),
@@ -528,6 +529,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
               NavigationRailDestination(
                 icon: Icon(Icons.people_outline),
                 label: Text('Parties'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(Icons.handyman_outlined),
+                label: Text('Operations'),
               ),
               NavigationRailDestination(
                 icon: Icon(Icons.notifications),
@@ -621,7 +626,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       value: stats.pendingGatepasses,
                       icon: Icons.drive_eta,
                       color: Colors.purple,
-                      onTap: () => _navigateToScreen(8),
+                      onTap: () => _navigateToScreen(5),
                     ),
                     _buildSummaryCard(
                       context: context,
@@ -763,6 +768,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       PartiesScreen(
         financeService: widget.financeService,
+      ),
+      OperationsScreen(
+        receivingService: widget.receivingService,
+        pickingService: widget.pickingService,
+        dispatchService: widget.dispatchService,
+        temperatureService: widget.temperatureService,
+        locationService: widget.locationService,
+        inventoryService: widget.inventoryService,
+        userId: widget.userId,
       ),
       AlertsScreen(
         auditService: widget.auditService,
