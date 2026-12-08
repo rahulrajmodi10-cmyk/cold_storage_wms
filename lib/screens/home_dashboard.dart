@@ -1,6 +1,8 @@
 // lib/screens/home_dashboard.dart
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../service_locator.dart';
 import '../services/inventory_service.dart';
 import '../services/location_service.dart';
 import '../services/temperature_service.dart';
@@ -41,6 +43,7 @@ import '../services/carrier_vehicle_service.dart';
 import '../services/freight_service.dart';
 import '../services/shipment_service.dart';
 import '../services/logistics_analytics_service.dart';
+import '../services/auth_service.dart';
 import 'inventory_dashboard.dart';
 import 'finance_dashboard.dart';
 import 'logistics_dashboard.dart';
@@ -49,6 +52,8 @@ import 'barcode_scanner_screen.dart';
 import 'camera_counting_screen.dart';
 import 'parties_screen.dart';
 import 'alerts_screen.dart';
+import 'login_screen.dart';
+import 'package:sqflite/sqflite.dart';
 
 class HomeDashboard extends StatefulWidget {
   final int userId;
@@ -170,6 +175,66 @@ class HomeDashboard extends StatefulWidget {
     required this.labelPrintJobService,
     required this.printerConfigService,
   });
+
+  factory HomeDashboard.fromLocator({
+    required int userId,
+    required String username,
+    required String role,
+  }) {
+    return HomeDashboard(
+      userId: userId,
+      username: username,
+      role: role,
+      inventoryService: getIt<InventoryService>(),
+      locationService: getIt<LocationService>(),
+      temperatureService: getIt<TemperatureService>(),
+      financeService: getIt<FinanceService>(),
+      logisticsService: getIt<LogisticsService>(),
+      cameraService: getIt<CameraAIService>(),
+      gatepassService: getIt<GatepassService>(),
+      receivingService: getIt<ReceivingService>(),
+      pickingService: getIt<PickingService>(),
+      dispatchService: getIt<DispatchService>(),
+      slaService: getIt<SLAService>(),
+      auditService: getIt<AuditService>(),
+      chartOfAccountsService: getIt<ChartOfAccountsService>(),
+      taxRateService: getIt<TaxRateService>(),
+      invoiceService: getIt<InvoiceService>(),
+      paymentService: getIt<PaymentService>(),
+      accountsReceivableService: getIt<AccountsReceivableService>(),
+      accountsPayableService: getIt<AccountsPayableService>(),
+      journalEntryService: getIt<JournalEntryService>(),
+      gstReturnService: getIt<GSTReturnService>(),
+      purchaseOrderService: getIt<PurchaseOrderService>(),
+      salesOrderService: getIt<SalesOrderService>(),
+      financialReportService: getIt<FinancialReportService>(),
+      carrierService: getIt<CarrierService>(),
+      vehicleService: getIt<VehicleService>(),
+      shipmentService: getIt<ShipmentService>(),
+      shipmentItemService: getIt<ShipmentItemService>(),
+      shipmentTrackingService: getIt<ShipmentTrackingService>(),
+      freightRateService: getIt<FreightRateService>(),
+      freightBillService: getIt<FreightBillService>(),
+      loadPlanService: getIt<LoadPlanService>(),
+      loadPlanItemService: getIt<LoadPlanItemService>(),
+      vehicleMaintenanceService: getIt<VehicleMaintenanceService>(),
+      logisticsAnalyticsService: getIt<LogisticsAnalyticsService>(),
+      gatepassTypeService: getIt<GatepassTypeService>(),
+      gatepassItemService: getIt<GatepassItemService>(),
+      securityGateService: getIt<SecurityGateService>(),
+      gatepassVehicleLogService: getIt<GatepassVehicleLogService>(),
+      gatepassApprovalService: getIt<GatepassApprovalService>(),
+      dispatchScheduleService: getIt<DispatchScheduleService>(),
+      loadingBayService: getIt<LoadingBayService>(),
+      barcodeDefinitionService: getIt<BarcodeDefinitionService>(),
+      barcodeService: getIt<BarcodeService>(),
+      barcodeScanService: getIt<BarcodeScanService>(),
+      batchScanSessionService: getIt<BatchScanSessionService>(),
+      batchScanItemService: getIt<BatchScanItemService>(),
+      labelPrintJobService: getIt<LabelPrintJobService>(),
+      printerConfigService: getIt<PrinterConfigService>(),
+    );
+  }
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -384,8 +449,41 @@ class _HomeDashboardState extends State<HomeDashboard> {
               ),
             ),
           ),
-          CircleAvatar(
-            child: Text(widget.username[0].toUpperCase()),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'logout') {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove('logged_in_user_id');
+                await prefs.remove('logged_in_username');
+                await prefs.remove('logged_in_role');
+                if (!context.mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (_) => LoginScreen(
+                      db: getIt<Database>(),
+                      authService: getIt.isRegistered<AuthService>() ? getIt<AuthService>() : null,
+                    ),
+                  ),
+                  (route) => false,
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                enabled: false,
+                value: 'user',
+                child: Text('${widget.username} (${widget.role})'),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'logout',
+                child: Text('Logout'),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: CircleAvatar(child: Text(widget.username[0].toUpperCase())),
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -668,6 +766,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       AlertsScreen(
         auditService: widget.auditService,
+        onUnreadChanged: (n) {
+          if (mounted) setState(() => _unreadAlerts = n);
+        },
       ),
     ];
 

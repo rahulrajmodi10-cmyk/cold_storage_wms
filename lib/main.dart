@@ -1,9 +1,13 @@
 // lib/main.dart
 
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 import 'service_locator.dart';
+import 'screens/login_screen.dart';
 import 'screens/inventory_dashboard.dart';
 import 'screens/finance_dashboard.dart';
 import 'screens/logistics_dashboard.dart';
@@ -43,6 +47,7 @@ import 'services/batch_scan_item_service.dart';
 import 'services/label_print_service.dart';
 import 'services/printer_config_service.dart';
 import 'services/camera_ai_service.dart';
+import 'services/auth_service.dart';
 import 'db/migrations/migration_registry.dart';
 
 void main() async {
@@ -90,8 +95,95 @@ class ColdStorageWMS extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
       ),
-      home: dbInitSuccess ? const MainNavigationScreen() : const DatabaseErrorScreen(),
+      home: dbInitSuccess ? const AuthGate() : const DatabaseErrorScreen(),
       debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late final Future<void> _ready;
+
+  @override
+  void initState() {
+    super.initState();
+    _ready = _ensureDefaultAdmin();
+  }
+
+  Future<void> _ensureDefaultAdmin() async {
+    final db = getIt<Database>();
+    final rows = await db.query('users', columns: ['id'], limit: 1);
+    if (rows.isNotEmpty) return;
+    // Default local admin for first run (change after login in real deployments).
+    const password = 'admin123';
+    const salt = 'c3RvcmFnZV9zYWx0'; // fixed salt for bootstrap only
+    final hash = _pbkdf2Hash(password, salt, 10000, 32);
+    await db.insert('users', {
+      'username': 'admin',
+      'password_hash': '10000:$salt:$hash',
+      'role': 'ADMIN',
+    });
+  }
+
+  static String _pbkdf2Hash(String password, String saltBase64, int iterations, int length) {
+    // Minimal PBKDF2-HMAC-SHA256 for bootstrap (matches AuthService format).
+    final salt = base64Decode(saltBase64);
+    final passwordBytes = utf8.encode(password);
+    final hmacSha256 = Hmac(sha256, passwordBytes);
+    final result = <int>[];
+    final blockCount = (length / 32).ceil();
+    for (int blockIndex = 1; blockIndex <= blockCount; blockIndex++) {
+      final blockInput = <int>[...salt, ..._intToBytes(blockIndex)];
+      List<int> u = hmacSha256.convert(blockInput).bytes;
+      var f = List<int>.from(u);
+      for (int i = 1; i < iterations; i++) {
+        u = hmacSha256.convert(u).bytes;
+        f = _xor(f, u);
+      }
+      result.addAll(f);
+    }
+    return base64Encode(result.sublist(0, length));
+  }
+
+  static List<int> _xor(List<int> a, List<int> b) {
+    final out = <int>[];
+    for (int i = 0; i < a.length && i < b.length; i++) {
+      out.add(a[i] ^ b[i]);
+    }
+    return out;
+  }
+
+  static List<int> _intToBytes(int value) => [
+        (value >> 24) & 0xFF,
+        (value >> 16) & 0xFF,
+        (value >> 8) & 0xFF,
+        value & 0xFF,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final db = getIt<Database>();
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasError) {
+          return Scaffold(body: Center(child: Text('Startup error: ${snapshot.error}')));
+        }
+        return LoginScreen(
+          db: db,
+          authService: getIt.isRegistered<AuthService>() ? getIt<AuthService>() : null,
+        );
+      },
     );
   }
 }

@@ -5,10 +5,12 @@ import '../services/audit_service.dart';
 
 class AlertsScreen extends StatefulWidget {
   final AuditService auditService;
+  final void Function(int unread)? onUnreadChanged;
 
   const AlertsScreen({
     super.key,
     required this.auditService,
+    this.onUnreadChanged,
   });
 
   @override
@@ -26,6 +28,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   void _loadAlerts() {
     _alertsFuture = widget.auditService.getRecentAlerts(limit: 100);
+    _alertsFuture.then((alerts) {
+      final unread = alerts.where((a) => !a.acknowledged).length;
+      widget.onUnreadChanged?.call(unread);
+    }).catchError((_) {});
   }
 
   String _formatTimestamp(DateTime timestamp) {
@@ -102,8 +108,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 onTap: isUnread
                     ? () async {
                         await widget.auditService.markAlertAcknowledged(alert.id);
+                        if (!mounted) return;
                         setState(() {
-                          // Refresh will show as acknowledged
+                          _loadAlerts();
                         });
                       }
                     : null,

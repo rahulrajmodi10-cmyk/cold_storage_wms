@@ -5,47 +5,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
-import '../service_locator.dart';
-import '../services/inventory_service.dart';
-import '../services/location_service.dart';
-import '../services/temperature_service.dart';
-import '../services/finance_service.dart';
-import '../services/logistics_service.dart';
-import '../services/camera_ai_service.dart';
-import '../services/gatepass_service.dart';
-import '../services/receiving_service.dart';
-import '../services/picking_service.dart';
-import '../services/dispatch_service.dart';
-import '../services/sla_service.dart';
-import '../services/chart_of_accounts_service.dart';
-import '../services/tax_rate_service.dart';
-import '../services/invoice_service.dart';
-import '../services/payment_service.dart';
-import '../services/accounts_receivable_payable_service.dart';
-import '../services/journal_entry_service.dart';
-import '../services/gst_return_service.dart';
-import '../services/purchase_order_service.dart';
-import '../services/sales_order_service.dart';
-import '../services/financial_report_service.dart';
-import '../services/carrier_vehicle_service.dart';
-import '../services/shipment_service.dart';
-import '../services/freight_service.dart';
-import '../services/logistics_analytics_service.dart';
-import '../services/gatepass_item_service.dart';
-import '../services/security_gate_service.dart';
-import '../services/gatepass_vehicle_log_service.dart';
-import '../services/gatepass_approval_service.dart';
-import '../services/dispatch_schedule_service.dart';
-import '../services/loading_bay_service.dart';
-import '../services/gatepass_type_service.dart';
-import '../services/barcode_definition_service.dart';
-import '../services/barcode_service.dart';
-import '../services/barcode_scan_service.dart';
-import '../services/batch_scan_session_service.dart';
-import '../services/batch_scan_item_service.dart';
-import '../services/label_print_service.dart';
-import '../services/printer_config_service.dart';
-import '../services/audit_service.dart';
 import '../services/auth_service.dart';
 import 'home_dashboard.dart';
 
@@ -193,58 +152,10 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => HomeDashboard(
+            builder: (_) => HomeDashboard.fromLocator(
               userId: userId,
               username: username,
               role: role,
-              inventoryService: getIt<InventoryService>(),
-              locationService: getIt<LocationService>(),
-              temperatureService: getIt<TemperatureService>(),
-              financeService: getIt<FinanceService>(),
-              logisticsService: getIt<LogisticsService>(),
-              cameraService: getIt<CameraAIService>(),
-              gatepassService: getIt<GatepassService>(),
-              receivingService: getIt<ReceivingService>(),
-              pickingService: getIt<PickingService>(),
-              dispatchService: getIt<DispatchService>(),
-              slaService: getIt<SLAService>(),
-              chartOfAccountsService: getIt<ChartOfAccountsService>(),
-              taxRateService: getIt<TaxRateService>(),
-              invoiceService: getIt<InvoiceService>(),
-              paymentService: getIt<PaymentService>(),
-              accountsReceivableService: getIt<AccountsReceivableService>(),
-              accountsPayableService: getIt<AccountsPayableService>(),
-              journalEntryService: getIt<JournalEntryService>(),
-              gstReturnService: getIt<GSTReturnService>(),
-              purchaseOrderService: getIt<PurchaseOrderService>(),
-              salesOrderService: getIt<SalesOrderService>(),
-              financialReportService: getIt<FinancialReportService>(),
-              carrierService: getIt<CarrierService>(),
-              vehicleService: getIt<VehicleService>(),
-              shipmentService: getIt<ShipmentService>(),
-              shipmentItemService: getIt<ShipmentItemService>(),
-              shipmentTrackingService: getIt<ShipmentTrackingService>(),
-              freightRateService: getIt<FreightRateService>(),
-              freightBillService: getIt<FreightBillService>(),
-              loadPlanService: getIt<LoadPlanService>(),
-              loadPlanItemService: getIt<LoadPlanItemService>(),
-              vehicleMaintenanceService: getIt<VehicleMaintenanceService>(),
-              logisticsAnalyticsService: getIt<LogisticsAnalyticsService>(),
-              gatepassTypeService: getIt<GatepassTypeService>(),
-              gatepassItemService: getIt<GatepassItemService>(),
-              securityGateService: getIt<SecurityGateService>(),
-              gatepassVehicleLogService: getIt<GatepassVehicleLogService>(),
-              gatepassApprovalService: getIt<GatepassApprovalService>(),
-              dispatchScheduleService: getIt<DispatchScheduleService>(),
-              loadingBayService: getIt<LoadingBayService>(),
-              barcodeDefinitionService: getIt<BarcodeDefinitionService>(),
-              barcodeService: getIt<BarcodeService>(),
-              barcodeScanService: getIt<BarcodeScanService>(),
-              batchScanSessionService: getIt<BatchScanSessionService>(),
-              batchScanItemService: getIt<BatchScanItemService>(),
-              labelPrintJobService: getIt<LabelPrintJobService>(),
-              printerConfigService: getIt<PrinterConfigService>(),
-              auditService: widget.authService?.auditService ?? AuditService(widget.db),
             ),
           ),
         );

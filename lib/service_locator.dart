@@ -45,6 +45,8 @@ import 'services/label_print_service.dart';
 import 'services/printer_config_service.dart';
 import 'services/gatepass_analytics_service.dart';
 import 'services/camera_ai_service.dart';
+import 'services/audit_service.dart';
+import 'services/auth_service.dart';
 
 final getIt = GetIt.instance;
 
@@ -61,6 +63,8 @@ void setupServiceLocator(Database db) {
   getIt.registerSingleton<PickingService>(PickingService(db));
   getIt.registerSingleton<DispatchService>(DispatchService(db));
   getIt.registerSingleton<SLAService>(SLAService(db, interval: const Duration(minutes: 1)));
+  getIt.registerSingleton<AuditService>(AuditService(db));
+  getIt.registerSingleton<AuthService>(AuthService(db));
 
   // Finance services (decomposed from FinanceService)
   getIt.registerSingleton<ChartOfAccountsService>(ChartOfAccountsService(db));
