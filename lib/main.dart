@@ -96,8 +96,49 @@ class ColdStorageWMS extends StatelessWidget {
   }
 }
 
-class DatabaseErrorScreen extends StatelessWidget {
+class DatabaseErrorScreen extends StatefulWidget {
   const DatabaseErrorScreen({super.key});
+
+  @override
+  State<DatabaseErrorScreen> createState() => _DatabaseErrorScreenState();
+}
+
+class _DatabaseErrorScreenState extends State<DatabaseErrorScreen> {
+  bool _starting = false;
+  String? _error;
+
+  Future<void> _continueInLimitedMode() async {
+    if (_starting) return;
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    try {
+      // Use an in-memory database so the app can run without persistent storage.
+      final db = await openDatabase(
+        inMemoryDatabasePath,
+        version: MigrationRegistry.currentVersion,
+        onCreate: (db, version) async {
+          await MigrationRegistry.runMigrationsUpTo(db, version);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          await MigrationRegistry.runMigrationsFromTo(db, oldVersion, newVersion);
+        },
+      );
+      if (getIt.isRegistered<Database>()) {
+        await getIt.reset();
+      }
+      setupServiceLocator(db);
+      if (!mounted) return;
+      runApp(const ColdStorageWMS(dbInitSuccess: true));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _starting = false;
+        _error = 'Limited mode failed to start: $e';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,16 +159,17 @@ class DatabaseErrorScreen extends StatelessWidget {
               const SizedBox(height: 16),
               const Text(
                 'Could not open the local database.\n\n'
-                'The app will operate in limited mode.',
+                'You can continue in limited mode (data will not persist).',
                 textAlign: TextAlign.center,
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
+              ],
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () {
-                  // Try to restart the app - force stop and relaunch
-                  // Alternatively, just show main screen anyway
-                },
-                child: const Text('Continue (Limited Mode)'),
+                onPressed: _starting ? null : _continueInLimitedMode,
+                child: Text(_starting ? 'Starting...' : 'Continue (Limited Mode)'),
               ),
             ],
           ),

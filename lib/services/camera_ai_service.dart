@@ -554,24 +554,70 @@ class CameraAIService {
 
   // ============ AI Counting Logic (Integration with TFLite) ============
 
-  /// Process a frame from camera and return detection results
-  /// This is a placeholder - actual implementation would use tflite_flutter
+  /// Process a frame from camera and return detection results.
+  ///
+  /// TFLite inference is intentionally pluggable: pass [detector] to run a real
+  /// model (e.g. via tflite_flutter) and return detections. When no detector is
+  /// provided, this performs no inference and returns an empty list, but the
+  /// session/counting pipeline remains fully functional (manual verification,
+  /// session lifecycle, and persisted counts).
   Future<List<DetectionResult>> processFrame({
     required CameraDevice camera,
     required Uint8List frameData,
     required int frameTimestamp,
     required CountingSession session,
+    FutureOr<List<DetectionResult>> Function({
+      required CameraDevice camera,
+      required Uint8List frameData,
+      required int frameTimestamp,
+      required CountingSession session,
+    })?
+        detector,
   }) async {
-    // TODO: Implement actual TFLite inference
-    // This would:
-    // 1. Preprocess frame (resize, normalize)
-    // 2. Run inference with TFLite model
-    // 3. Post-process (NMS, confidence filtering)
-    // 4. Track objects across frames
-    // 5. Count objects crossing count line
-    // 6. Save detection events to database
+    if (frameData.isEmpty || session.id == null) return [];
 
-    return [];
+    final detections = detector == null
+        ? const <DetectionResult>[]
+        : await detector(
+            camera: camera,
+            frameData: frameData,
+            frameTimestamp: frameTimestamp,
+            session: session,
+          );
+
+    if (detections.isEmpty) return detections;
+
+    await db.transaction((txn) async {
+      for (final d in detections) {
+        await txn.insert('detection_events', {
+          'session_id': session.id,
+          'camera_id': camera.id,
+          'timestamp': frameTimestamp,
+          'event_type': 'DETECT',
+          'object_class': d.className,
+          'confidence': d.confidence,
+          'bbox_x': d.bboxX,
+          'bbox_y': d.bboxY,
+          'bbox_width': d.bboxWidth,
+          'bbox_height': d.bboxHeight,
+          'track_id': d.trackId,
+          'direction': d.direction,
+          'counted': d.direction != null ? 1 : 0,
+          'frame_number': frameTimestamp,
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+
+      final counted = detections.where((d) => d.direction != null).length;
+      if (counted > 0) {
+        await txn.rawUpdate(
+          'UPDATE counting_sessions SET ai_count = COALESCE(ai_count, 0) + ?, updated_at = ? WHERE id = ?',
+          [counted, DateTime.now().millisecondsSinceEpoch, session.id],
+        );
+      }
+    });
+
+    return detections;
   }
 
   /// Start a counting session for a gatepass/shipment
