@@ -1,5 +1,3 @@
-// lib/screens/login_screen.dart
-
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -12,11 +10,7 @@ class LoginScreen extends StatefulWidget {
   final Database db;
   final AuthService? authService;
 
-  const LoginScreen({
-    super.key,
-    required this.db,
-    this.authService,
-  });
+  const LoginScreen({super.key, required this.db, this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -31,10 +25,10 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _showOtp = false;
   bool _rememberMe = false;
+  bool _obscure = true;
   String? _errorMessage;
   Timer? _otpTimer;
   int _otpCountdown = 0;
-
   int? _otpUserId;
 
   @override
@@ -48,7 +42,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final savedUser = prefs.getString('saved_username');
     final savedPass = prefs.getString('saved_password');
     final remember = prefs.getBool('remember_me') ?? false;
-
     if (remember && savedUser != null && savedPass != null) {
       setState(() {
         _usernameController.text = savedUser;
@@ -73,50 +66,27 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
+    setState(() { _isLoading = true; _errorMessage = null; });
     try {
       final username = _usernameController.text.trim();
       final password = _passwordController.text;
-
-      // Query user from database
-      final maps = await widget.db.query(
-        'users',
-        where: 'username = ?',
-        whereArgs: [username],
-      );
-
-      if (maps.isEmpty) {
-        throw Exception('Invalid username or password');
-      }
-
+      final maps = await widget.db.query('users', where: 'username = ?', whereArgs: [username]);
+      if (maps.isEmpty) throw Exception('Invalid username or password');
       final user = maps.first;
       final storedHash = user['password_hash'] as String;
       final role = user['role'] as String;
       final userId = user['id'] as int;
-
-      // Verify password (PBKDF2-HMAC-SHA256) via the shared AuthService
       final auth = widget.authService ?? AuthService(widget.db);
       final isValid = await auth.verifyPassword(password, storedHash);
-      if (!isValid) {
-        throw Exception('Invalid username or password');
-      }
+      if (!isValid) throw Exception('Invalid username or password');
 
-      // If face embedding exists, require face verification
       final hasFace = user['face_embedding'] != null;
       if (hasFace && !_showOtp) {
-        // In a real app, trigger face recognition here
-        // For now, fall back to OTP
         _otpUserId = userId;
         _sendOtp(userId);
         return;
       }
 
-      // If OTP was sent, verify it
       if (_showOtp) {
         final otp = _otpController.text.trim();
         final otpMaps = await widget.db.query(
@@ -124,90 +94,41 @@ class _LoginScreenState extends State<LoginScreen> {
           where: 'user_id = ? AND code = ? AND expires_at > ? AND verified = 0',
           whereArgs: [userId, otp, DateTime.now().millisecondsSinceEpoch],
         );
-
-        if (otpMaps.isEmpty) {
-          throw Exception('Invalid or expired OTP');
-        }
-
-        // Mark OTP as verified
-        await widget.db.update(
-          'otps',
-          {'verified': 1},
-          where: 'id = ?',
-          whereArgs: [otpMaps.first['id']],
-        );
+        if (otpMaps.isEmpty) throw Exception('Invalid or expired OTP');
+        await widget.db.update('otps', {'verified': 1}, where: 'id = ?', whereArgs: [otpMaps.first['id']]);
       }
 
-      // Save credentials if remember me
       await _saveCredentials();
-
-      // Save login session
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('logged_in_user_id', userId);
       await prefs.setString('logged_in_username', username);
       await prefs.setString('logged_in_role', role);
-
-      // Navigate to main app
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => HomeDashboard.fromLocator(
-              userId: userId,
-              username: username,
-              role: role,
-            ),
-          ),
-        );
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeDashboard.fromLocator(userId: userId, username: username, role: role)));
       }
     } catch (e) {
-      setState(() {
-        _errorMessage = e.toString();
-        _isLoading = false;
-      });
+      setState(() { _errorMessage = e.toString().replaceFirst('Exception: ', ''); _isLoading = false; });
     }
   }
 
   Future<void> _sendOtp(int userId) async {
-    // Generate 6-digit OTP
     final otp = (100000 + Random().nextInt(900000)).toString();
     final expiresAt = DateTime.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch;
-
-    await widget.db.insert('otps', {
-      'user_id': userId,
-      'code': otp,
-      'expires_at': expiresAt,
-      'verified': 0,
-    });
-
-    // In production, send via SMS/Email
-    // For demo, show in snackbar
+    await widget.db.insert('otps', {'user_id': userId, 'code': otp, 'expires_at': expiresAt, 'verified': 0});
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Demo OTP: $otp (expires in 5 min)')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Demo OTP: $otp (expires in 5 min)'), behavior: SnackBarBehavior.floating));
     }
-
-    setState(() {
-      _showOtp = true;
-      _startOtpCountdown();
-    });
+    setState(() { _showOtp = true; _isLoading = false; _startOtpCountdown(); });
   }
 
   void _startOtpCountdown() {
     _otpTimer?.cancel();
-    _otpCountdown = 300; // 5 minutes
+    _otpCountdown = 300;
     _otpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
+      if (!mounted) { timer.cancel(); return; }
       setState(() {
         _otpCountdown--;
-        if (_otpCountdown <= 0) {
-          timer.cancel();
-          _showOtp = false;
-        }
+        if (_otpCountdown <= 0) { timer.cancel(); _showOtp = false; }
       });
     });
   }
@@ -223,191 +144,200 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            elevation: 8,
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Logo / Title
-                    Icon(
-                      Icons.ac_unit,
-                      size: 80,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Cold Storage WMS',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Warehouse Management System',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.grey[600],
-                          ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    // Error message
-                    if (_errorMessage != null)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.red[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.red[200]!),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.error_outline, color: Colors.red[700], size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(color: Colors.red[700]),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Username
-                    TextFormField(
-                      controller: _usernameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Username',
-                        prefixIcon: Icon(Icons.person),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Please enter username';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Password
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: Icon(Icons.lock),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'Please enter password';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // OTP Field (conditional)
-                    if (_showOtp) ...[
-                      TextFormField(
-                        controller: _otpController,
-                        decoration: InputDecoration(
-                          labelText: 'OTP Code',
-                          prefixIcon: const Icon(Icons.security),
-                          border: const OutlineInputBorder(),
-                          helperText: _otpCountdown > 0
-                              ? 'Expires in ${(_otpCountdown ~/ 60).toString().padLeft(2, '0')}:${(_otpCountdown % 60).toString().padLeft(2, '0')}'
-                              : 'OTP expired',
-                        ),
-                        validator: (v) {
-                          if (_showOtp && (v == null || v.trim().isEmpty)) {
-                            return 'Please enter OTP';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF0FDFA), Color(0xFFF6F8FB), Color(0xFFEFF6FF)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: LayoutBuilder(builder: (context, c) {
+                  final wide = c.maxWidth >= 860;
+                  final card = _loginCard(theme);
+                  if (!wide) return card;
+                  return Row(
+                    children: [
+                      Expanded(child: _brandPanel()),
+                      const SizedBox(width: 28),
+                      SizedBox(width: 440, child: card),
                     ],
-
-                    // Remember me
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (v) => setState(() => _rememberMe = v ?? false),
-                        ),
-                        const Text('Remember me'),
-                        const Spacer(),
-                        if (_showOtp)
-                          TextButton(
-                            onPressed: _otpUserId == null ? null : () => _sendOtp(_otpUserId!),
-                            child: const Text('Resend OTP'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Login button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _login,
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: _isLoading
-                            ? const CircularProgressIndicator(color: Colors.white)
-                            : const Text('Login', style: TextStyle(fontSize: 16)),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Demo credentials hint
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue[50],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Demo Credentials',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.blue[700],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Username: admin\nPassword: admin123',
-                            style: TextStyle(color: Colors.blue[700]),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                }),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _brandPanel() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 64, height: 64,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F766E), Color(0xFF14B8A6)]),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [BoxShadow(color: const Color(0xFF0F766E).withValues(alpha: 0.25), blurRadius: 20, offset: const Offset(0, 8))],
+            ),
+            child: const Icon(Icons.ac_unit_rounded, color: Colors.white, size: 34),
+          ),
+          const SizedBox(height: 24),
+          const Text('Cold Storage\nWMS', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, height: 1.1, color: Color(0xFF0F172A))),
+          const SizedBox(height: 14),
+          const Text('Manage inventory, gatepasses, finance, logistics and temperature — all in one place.', style: TextStyle(fontSize: 16, color: Color(0xFF64748B), height: 1.5)),
+          const SizedBox(height: 28),
+          const Wrap(spacing: 10, runSpacing: 10, children: [
+            _FeatureChip(icon: Icons.inventory_2_outlined, label: 'Inventory'),
+            _FeatureChip(icon: Icons.badge_outlined, label: 'Gatepass'),
+            _FeatureChip(icon: Icons.account_balance_outlined, label: 'Finance & GST'),
+            _FeatureChip(icon: Icons.qr_code_scanner, label: 'Barcode'),
+            _FeatureChip(icon: Icons.thermostat_outlined, label: 'Cold chain'),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _loginCard(ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Container(
+                  width: 48, height: 48,
+                  decoration: BoxDecoration(color: const Color(0xFF0F766E).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF0F766E)),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Welcome back', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                    SizedBox(height: 2),
+                    Text('Sign in to your workspace', style: TextStyle(color: Color(0xFF64748B))),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 24),
+              if (_errorMessage != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFECACA))),
+                  child: Row(children: [
+                    const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(_errorMessage!, style: const TextStyle(color: Color(0xFFB91C1C)))),
+                  ]),
+                ),
+              const Text('Username', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _usernameController,
+                decoration: const InputDecoration(hintText: 'Enter username', prefixIcon: Icon(Icons.person_outline)),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter username' : null,
+              ),
+              const SizedBox(height: 14),
+              const Text('Password', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  hintText: 'Enter password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscure = !_obscure)),
+                ),
+                validator: (v) => (v == null || v.isEmpty) ? 'Please enter password' : null,
+              ),
+              if (_showOtp) ...[
+                const SizedBox(height: 14),
+                const Text('OTP Code', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: _otpController,
+                  decoration: InputDecoration(
+                    hintText: '6-digit code',
+                    prefixIcon: const Icon(Icons.security_outlined),
+                    helperText: _otpCountdown > 0 ? 'Expires in ${(_otpCountdown ~/ 60).toString().padLeft(2, '0')}:${(_otpCountdown % 60).toString().padLeft(2, '0')}' : 'OTP expired',
+                  ),
+                  validator: (v) => (_showOtp && (v == null || v.trim().isEmpty)) ? 'Please enter OTP' : null,
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(children: [
+                SizedBox(
+                  height: 24, width: 24,
+                  child: Checkbox(value: _rememberMe, onChanged: (v) => setState(() => _rememberMe = v ?? false)),
+                ),
+                const SizedBox(width: 8),
+                const Text('Remember me', style: TextStyle(color: Color(0xFF475569))),
+                const Spacer(),
+                if (_showOtp)
+                  TextButton(onPressed: _otpUserId == null ? null : () => _sendOtp(_otpUserId!), child: const Text('Resend OTP')),
+              ]),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _login,
+                  child: _isLoading
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                      : const Text('Sign in'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE6EAF2))),
+                child: const Row(children: [
+                  Icon(Icons.info_outline, size: 18, color: Color(0xFF64748B)),
+                  SizedBox(width: 10),
+                  Expanded(child: Text('Demo: admin / admin123', style: TextStyle(color: Color(0xFF64748B), fontSize: 13))),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _FeatureChip({required this.icon, required this.label});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE6EAF2))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18, color: const Color(0xFF0F766E)),
+        const SizedBox(width: 8),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w500, color: Color(0xFF334155))),
+      ]),
     );
   }
 }
