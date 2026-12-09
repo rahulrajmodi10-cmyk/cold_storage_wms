@@ -7,6 +7,7 @@ import '../services/dispatch_service.dart';
 import '../services/temperature_service.dart';
 import '../services/location_service.dart';
 import '../services/inventory_service.dart';
+import '../services/sla_service.dart';
 import '../models/transfer_record.dart';
 
 class OperationsScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class OperationsScreen extends StatefulWidget {
   final TemperatureService temperatureService;
   final LocationService locationService;
   final InventoryService inventoryService;
+  final SLAService slaService;
   final int userId;
 
   const OperationsScreen({
@@ -26,6 +28,7 @@ class OperationsScreen extends StatefulWidget {
     required this.temperatureService,
     required this.locationService,
     required this.inventoryService,
+    required this.slaService,
     required this.userId,
   });
 
@@ -39,7 +42,7 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -55,10 +58,12 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
         title: const Text('Operations'),
         bottom: TabBar(
           controller: _tabs,
+          isScrollable: true,
           tabs: const [
             Tab(text: 'Receiving'),
             Tab(text: 'Picking'),
             Tab(text: 'Dispatch'),
+            Tab(text: 'Monitoring'),
           ],
         ),
       ),
@@ -80,6 +85,10 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
             dispatchService: widget.dispatchService,
             inventoryService: widget.inventoryService,
             userId: widget.userId,
+          ),
+          _MonitoringTab(
+            temperatureService: widget.temperatureService,
+            slaService: widget.slaService,
           ),
         ],
       ),
@@ -353,6 +362,85 @@ class _DispatchTabState extends State<_DispatchTab> {
           const SizedBox(width: 12),
           ElevatedButton(onPressed: _busy ? null : _complete, child: const Text('Complete Dispatch')),
         ]),
+      ]),
+    );
+  }
+}
+
+class _MonitoringTab extends StatefulWidget {
+  final TemperatureService temperatureService;
+  final SLAService slaService;
+  const _MonitoringTab({required this.temperatureService, required this.slaService});
+
+  @override
+  State<_MonitoringTab> createState() => _MonitoringTabState();
+}
+
+class _MonitoringTabState extends State<_MonitoringTab> {
+  late Future<List<dynamic>> _logsFuture;
+  String? _message;
+  bool _running = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _logsFuture = widget.temperatureService.getRecentLogs(limit: 50);
+  }
+
+  void _refresh() {
+    setState(() {
+      _logsFuture = widget.temperatureService.getRecentLogs(limit: 50);
+    });
+  }
+
+  Future<void> _runSla() async {
+    setState(() { _running = true; _message = null; });
+    try {
+      await widget.slaService.runChecks();
+      setState(() => _message = 'SLA/expiry checks completed.');
+    } catch (e) {
+      setState(() => _message = 'Error: $e');
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('Temperature logs (recent)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          TextButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
+          const SizedBox(width: 8),
+          ElevatedButton(onPressed: _running ? null : _runSla, child: Text(_running ? 'Running...' : 'Run SLA Checks')),
+        ]),
+        if (_message != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_message!)),
+        const SizedBox(height: 8),
+        Expanded(
+          child: FutureBuilder<List<dynamic>>(
+            future: _logsFuture,
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              final logs = snap.data!;
+              if (logs.isEmpty) return const Center(child: Text('No temperature logs yet'));
+              return ListView.separated(
+                itemCount: logs.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, i) {
+                  final l = logs[i];
+                  final ts = DateTime.fromMillisecondsSinceEpoch(l.timestamp as int);
+                  return ListTile(
+                    dense: true,
+                    title: Text('Item ${l.itemId} @ Loc ${l.locationId} — ${l.temperature}°C / ${l.humidity}%'),
+                    subtitle: Text('${l.status} • $ts'),
+                  );
+                },
+              );
+            },
+          ),
+        ),
       ]),
     );
   }

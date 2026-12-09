@@ -776,6 +776,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         temperatureService: widget.temperatureService,
         locationService: widget.locationService,
         inventoryService: widget.inventoryService,
+        slaService: widget.slaService,
         userId: widget.userId,
       ),
       AlertsScreen(

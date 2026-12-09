@@ -43,6 +43,11 @@ class TemperatureService {
     return maps.map((m) => TemperatureLog.fromMap(m)).toList();
   }
 
+  Future<List<TemperatureLog>> getRecentLogs({int limit = 100}) async {
+    final maps = await db.query('temperature_log', orderBy: 'timestamp DESC', limit: limit);
+    return maps.map((m) => TemperatureLog.fromMap(m)).toList();
+  }
+
   Future<void> _checkExcursion(int itemId, int locationId, double temp, double humidity) async {
     final itemMaps = await db.query('inventory_item', where: 'id = ?', whereArgs: [itemId]);
     if (itemMaps.isEmpty) return;
