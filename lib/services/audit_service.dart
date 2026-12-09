@@ -10,6 +10,7 @@ class AuditAlert {
   final String entityType;
   final int? entityId;
   final bool acknowledged;
+  final String severity;
 
   AuditAlert({
     required this.id,
@@ -19,29 +20,19 @@ class AuditAlert {
     required this.entityType,
     this.entityId,
     this.acknowledged = false,
+    this.severity = 'info',
   });
-
-  factory AuditAlert.fromMap(Map<String, dynamic> map) {
-    return AuditAlert(
-      id: map['id'] as int,
-      action: map['action'] as String,
-      detail: map['detail'] as String,
-      timestamp: DateTime.fromMillisecondsSinceEpoch(map['timestamp'] as int),
-      entityType: map['entity_type'] as String,
-      entityId: map['entity_id'] as int?,
-      acknowledged: (map['acknowledged'] as int?) == 1,
-    );
-  }
 
   factory AuditAlert.fromAlert(Map<String, dynamic> map) {
     return AuditAlert(
       id: map['id'] as int,
-      action: map['type'] as String,
-      detail: map['message'] as String,
-      timestamp: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+      action: (map['type'] ?? 'alert') as String,
+      detail: (map['message'] ?? '') as String,
+      timestamp: DateTime.fromMillisecondsSinceEpoch((map['created_at'] as int?) ?? 0),
       entityType: 'alert',
       entityId: map['target_id'] as int?,
       acknowledged: (map['acknowledged'] as int?) == 1,
+      severity: (map['severity'] as String?) ?? 'info',
     );
   }
 }
@@ -86,9 +77,10 @@ class AuditService {
     });
   }
 
-  Future<List<AuditAlert>> getRecentAlerts({int limit = 100}) async {
+  Future<List<AuditAlert>> getRecentAlerts({int limit = 100, bool unreadOnly = false}) async {
     final List<Map<String, dynamic>> maps = await db.query(
       'alert',
+      where: unreadOnly ? 'acknowledged = 0' : null,
       orderBy: 'created_at DESC',
       limit: limit,
     );
@@ -102,5 +94,9 @@ class AuditService {
       where: 'id = ?',
       whereArgs: [alertId],
     );
+  }
+
+  Future<void> acknowledgeAllAlerts() async {
+    await db.update('alert', {'acknowledged': 1}, where: 'acknowledged = 0');
   }
 }

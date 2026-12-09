@@ -19,6 +19,8 @@ class AlertsScreen extends StatefulWidget {
 
 class _AlertsScreenState extends State<AlertsScreen> {
   late Future<List<AuditAlert>> _alertsFuture;
+  bool _unreadOnly = false;
+  String _typeFilter = 'ALL';
 
   @override
   void initState() {
@@ -27,7 +29,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
   }
 
   void _loadAlerts() {
-    _alertsFuture = widget.auditService.getRecentAlerts(limit: 100);
+    _alertsFuture = widget.auditService.getRecentAlerts(limit: 200);
     _alertsFuture.then((alerts) {
       final unread = alerts.where((a) => !a.acknowledged).length;
       widget.onUnreadChanged?.call(unread);
@@ -37,16 +39,32 @@ class _AlertsScreenState extends State<AlertsScreen> {
   String _formatTimestamp(DateTime timestamp) {
     final now = DateTime.now();
     final diff = now.difference(timestamp);
+    if (diff.inDays > 0) return '${timestamp.day}/${timestamp.month}/${timestamp.year}';
+    if (diff.inHours > 0) return '${diff.inHours}h ago';
+    if (diff.inMinutes > 0) return '${diff.inMinutes}m ago';
+    return 'just now';
+  }
 
-    if (diff.inDays > 0) {
-      return '${timestamp.day}/${timestamp.month}/${timestamp.year}';
-    } else if (diff.inHours > 0) {
-      return '${diff.inHours}h ago';
-    } else if (diff.inMinutes > 0) {
-      return '${diff.inMinutes}m ago';
-    } else {
-      return 'just now';
+  Color _severityColor(String severity, bool unread) {
+    if (!unread) return Colors.grey;
+    switch (severity.toLowerCase()) {
+      case 'high':
+      case 'critical':
+        return Colors.red;
+      case 'medium':
+      case 'warning':
+        return Colors.orange;
+      default:
+        return Colors.blue;
     }
+  }
+
+  IconData _iconFor(String type) {
+    final t = type.toUpperCase();
+    if (t.contains('TEMP')) return Icons.thermostat;
+    if (t.contains('EXPIRY')) return Icons.event_busy;
+    if (t.contains('SLA')) return Icons.timer_off;
+    return Icons.warning_amber_rounded;
   }
 
   @override
@@ -56,68 +74,105 @@ class _AlertsScreenState extends State<AlertsScreen> {
         title: const Text('Alerts'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              setState(() {
-                _loadAlerts();
-              });
+            tooltip: 'Mark all read',
+            icon: const Icon(Icons.done_all),
+            onPressed: () async {
+              await widget.auditService.acknowledgeAllAlerts();
+              if (!mounted) return;
+              setState(_loadAlerts);
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => setState(_loadAlerts),
           ),
         ],
       ),
-      body: FutureBuilder<List<AuditAlert>>(
-        future: _alertsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (!snapshot.hasData) {
-            return const Center(child: Text('No alerts found'));
-          }
-
-          final alerts = snapshot.data!;
-
-          if (alerts.isEmpty) {
-            return const Center(child: Text('No alerts found'));
-          }
-
-          return ListView.separated(
-            itemCount: alerts.length,
-            separatorBuilder: (context, index) => const Divider(),
-            itemBuilder: (context, index) {
-              final alert = alerts[index];
-              final isUnread = !alert.acknowledged;
-
-              return ListTile(
-                leading: Icon(
-                  isUnread ? Icons.warning_amber_rounded : Icons.info,
-                  color: isUnread ? Colors.orange : Colors.blue,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Unread only'),
+                  selected: _unreadOnly,
+                  onSelected: (v) => setState(() => _unreadOnly = v),
                 ),
-                title: Text(
-                  alert.action.replaceAll('_', ' ').toUpperCase(),
-                  style: TextStyle(
-                    fontWeight: isUnread ? FontWeight.bold : FontWeight.normal,
-                  ),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: _typeFilter,
+                  items: const [
+                    DropdownMenuItem(value: 'ALL', child: Text('All types')),
+                    DropdownMenuItem(value: 'TEMP', child: Text('Temperature')),
+                    DropdownMenuItem(value: 'EXPIRY', child: Text('Expiry')),
+                    DropdownMenuItem(value: 'SLA', child: Text('SLA')),
+                  ],
+                  onChanged: (v) => setState(() => _typeFilter = v ?? 'ALL'),
                 ),
-                subtitle: Text(alert.detail),
-                trailing: Text(
-                  _formatTimestamp(alert.timestamp),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                onTap: isUnread
-                    ? () async {
-                        await widget.auditService.markAlertAcknowledged(alert.id);
-                        if (!mounted) return;
-                        setState(() {
-                          _loadAlerts();
-                        });
-                      }
-                    : null,
-              );
-            },
-          );
-        },
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: FutureBuilder<List<AuditAlert>>(
+              future: _alertsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: Text('No alerts found'));
+                }
+                var alerts = snapshot.data!;
+                if (_unreadOnly) alerts = alerts.where((a) => !a.acknowledged).toList();
+                if (_typeFilter != 'ALL') {
+                  alerts = alerts.where((a) => a.action.toUpperCase().contains(_typeFilter)).toList();
+                }
+                if (alerts.isEmpty) {
+                  return const Center(child: Text('No alerts found'));
+                }
+
+                return ListView.separated(
+                  itemCount: alerts.length,
+                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final alert = alerts[index];
+                    final isUnread = !alert.acknowledged;
+                    final color = _severityColor(alert.severity, isUnread);
+                    return ListTile(
+                      leading: Icon(_iconFor(alert.action), color: color),
+                      title: Text(
+                        alert.action.replaceAll('_', ' ').toUpperCase(),
+                        style: TextStyle(
+                          fontWeight: isUnread ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                      subtitle: Text('${alert.detail}\nSeverity: ${alert.severity}'),
+                      isThreeLine: true,
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(_formatTimestamp(alert.timestamp), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          if (isUnread) const SizedBox(height: 4),
+                          if (isUnread) const Text('Tap to ack', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                      onTap: isUnread
+                          ? () async {
+                              await widget.auditService.markAlertAcknowledged(alert.id);
+                              if (!mounted) return;
+                              setState(_loadAlerts);
+                            }
+                          : null,
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
