@@ -51,6 +51,7 @@ import 'camera_counting_screen.dart';
 import 'parties_screen.dart';
 import 'alerts_screen.dart';
 import 'operations_screen.dart';
+import 'storage_map_screen.dart';
 import 'login_screen.dart';
 import 'settings_screen.dart';
 import 'package:sqflite/sqflite.dart';
@@ -399,6 +400,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               (5, 'Gatepass', Icons.badge),
               (7, 'Parties', Icons.people),
               (9, 'Alerts', Icons.notifications),
+              (-2, 'Storage Map', Icons.map_outlined),
               (-1, 'Settings / Backup', Icons.settings),
             ])
               ListTile(
@@ -409,6 +411,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   Navigator.pop(context);
                   if (entry.$1 == -1) {
                     _openSettings();
+                  } else if (entry.$1 == -2) {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => StorageMapScreen(role: widget.role, userId: widget.userId)));
                   } else {
                     _go(entry.$1);
                   }
@@ -551,6 +555,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   _action('Finance / GST', Icons.account_balance, Colors.indigo, () => _go(2)),
                   _action('Parties', Icons.people, Colors.brown, () => _go(7)),
                   _action('Camera Count', Icons.videocam, Colors.purple, () => _go(4)),
+                  _action('Storage Map', Icons.map_outlined, Colors.teal.shade700,
+                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StorageMapScreen(role: widget.role, userId: widget.userId)))),
                   _action('Settings', Icons.settings, Colors.blueGrey, _openSettings),
                 ],
               ),
