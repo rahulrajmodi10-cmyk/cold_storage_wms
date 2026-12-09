@@ -12,6 +12,9 @@ import '../models/gatepass_barcode_models.dart';
 import '../models/camera_ai_models.dart';
 import '../services/printer_config_service.dart';
 import '../services/camera_ai_service.dart';
+import '../services/bluetooth_print_service.dart';
+import '../utils/bluetooth_printer_dialog.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Database db;
@@ -172,6 +175,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _testBluetoothPrinter() async {
+    try {
+      final bt = BluetoothPrintService();
+      final device = await BluetoothPrinterDialog.pickAndConnect(context, bt);
+      if (device == null) return;
+      final bytes = await bt.buildPosInvoice(
+        title: 'COLD STORAGE WMS',
+        invoiceNo: 'TEST-${DateTime.now().millisecondsSinceEpoch % 100000}',
+        date: DateTime.now().toString().split('.').first,
+        party: 'Walk-in Customer',
+        items: const [
+          ['Test Item', '1', '10.00', '10.00'],
+        ],
+        subtotal: '10.00',
+        tax: '0.00',
+        total: '10.00',
+        footer: 'Bluetooth POS test',
+        paper: PaperSize.mm58,
+      );
+      await bt.printBytes(bytes);
+      setState(() => _msg = 'Bluetooth test print sent to ${device.name} (${device.mac}).');
+    } catch (e) {
+      setState(() => _msg = 'Bluetooth print failed: $e');
+    }
+  }
+
   Future<void> _saveCameraConfig() async {
     try {
       final svc = CameraAIService(widget.db);
@@ -294,6 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(onPressed: canAdmin ? _savePrinterConfig : null, icon: const Icon(Icons.print_outlined), label: const Text('Save printer config')),
             OutlinedButton.icon(onPressed: _testWifiPrinter, icon: const Icon(Icons.wifi_tethering), label: const Text('Test Wi‑Fi print')),
+            OutlinedButton.icon(onPressed: _testBluetoothPrinter, icon: const Icon(Icons.bluetooth), label: const Text('Test Bluetooth print')),
           ]),
           const Divider(),
           const Text('Wi‑Fi camera (RTSP / IP)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

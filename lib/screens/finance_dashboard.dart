@@ -16,6 +16,9 @@ import '../services/financial_report_service.dart';
 import 'parties_screen.dart';
 import 'gst_returns_screen.dart';
 import '../utils/export_helper.dart';
+import '../services/bluetooth_print_service.dart';
+import '../utils/bluetooth_printer_dialog.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 
 class FinanceDashboard extends StatefulWidget {
   final ChartOfAccountsService chartOfAccountsService;
@@ -165,6 +168,11 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 ),
               );
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.print),
+            tooltip: 'Bluetooth POS print (invoice)',
+            onPressed: _bluetoothPrintInvoice,
           ),
           IconButton(
             icon: const Icon(Icons.download),
@@ -410,6 +418,41 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF saved: ${file.path}')));
     await ExportHelper.shareFile(file, subject: 'Finance Summary', text: 'Finance summary report');
+  }
+
+  Future<void> _bluetoothPrintInvoice() async {
+    try {
+      final invoices = await widget.invoiceService.getInvoices();
+      final sales = invoices.where((i) => i.type == 'SALES').toList();
+      if (sales.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No SALES invoices to print.')));
+        return;
+      }
+      final inv = sales.first;
+      List<List<String>> items = [
+        ['Invoice ${inv.invoiceNumber}', '1', inv.totalAmount.toStringAsFixed(2), inv.totalAmount.toStringAsFixed(2)],
+      ];
+      final bt = BluetoothPrintService();
+      if (!mounted) return;
+      final device = await BluetoothPrinterDialog.pickAndConnect(context, bt);
+      if (device == null) return;
+      final bytes = await bt.buildPosInvoice(
+        title: 'COLD STORAGE WMS',
+        invoiceNo: inv.invoiceNumber,
+        date: DateFormat('dd-MM-yyyy').format(DateTime.fromMillisecondsSinceEpoch(inv.invoiceDate)),
+        party: inv.partyId.toString(),
+        items: items,
+        subtotal: inv.subtotal.toStringAsFixed(2),
+        tax: inv.taxAmount.toStringAsFixed(2),
+        total: inv.totalAmount.toStringAsFixed(2),
+        footer: 'POS Invoice • ${inv.status}',
+        paper: PaperSize.mm58,
+      );
+      await bt.printBytes(bytes);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('POS invoice printed to ${device.name}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bluetooth print failed: $e')));
+    }
   }
   Widget _buildTrialBalance() {
     return Card(

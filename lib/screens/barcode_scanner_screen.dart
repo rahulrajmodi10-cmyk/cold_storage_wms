@@ -17,6 +17,9 @@ import '../services/picking_service.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/inventory_item.dart';
 import 'dart:io';
+import '../services/bluetooth_print_service.dart';
+import '../utils/bluetooth_printer_dialog.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 class BarcodeScannerScreen extends StatefulWidget {
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
@@ -335,6 +338,33 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
     }
   }
 
+  Future<void> _bluetoothPrintLabel() async {
+    try {
+      final item = _lastItem;
+      final code = item?.sku ?? _lastScanResult?.barcodeValue ?? '';
+      if (code.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Scan an item/barcode first (then tap Bluetooth Label).')));
+        return;
+      }
+      final bt = BluetoothPrintService();
+      final device = await BluetoothPrinterDialog.pickAndConnect(context, bt);
+      if (device == null) return;
+      final bytes = await bt.buildBarcodeLabel(
+        sku: item?.sku ?? code,
+        name: item?.name ?? 'Inventory Item',
+        batch: null,
+        location: item?.locationId?.toString(),
+        qty: item != null ? '${item.quantity} ${item.unit}' : null,
+        barcodeData: code,
+        paper: PaperSize.mm58,
+      );
+      await bt.printBytes(bytes);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Barcode label printed to ${device.name}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bluetooth print failed: $e')));
+    }
+  }
+
   Future<void> _createPrintJob() async {
     // Show dialog to select definition and entities
     showDialog(
@@ -527,6 +557,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
               _buildActionButton('Generate Barcode', Icons.add, () {}),
               _buildActionButton('Print Labels', Icons.print, _createPrintJob),
               _buildActionButton('Test Wi‑Fi Printer', Icons.wifi_tethering, _testWifiPrinter),
+              _buildActionButton('Bluetooth Label', Icons.bluetooth, _bluetoothPrintLabel),
               _buildActionButton('View Definitions', Icons.list, () {}),
             ],
           ),

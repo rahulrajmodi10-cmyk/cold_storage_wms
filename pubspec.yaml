@@ -32,6 +32,8 @@ dependencies:
 
   # PDF & Printing
   pdf: ^3.10.7
+  print_bluetooth_thermal: ^1.1.0
+  esc_pos_utils_plus: ^2.0.3
 
   # Networking & Storage
   http: ^1.2.2
