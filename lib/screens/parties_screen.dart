@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../services/finance_service.dart';
 import '../models/finance_models.dart';
+import '../utils/communication_helper.dart';
 import 'party_form.dart';
 
 class PartiesScreen extends StatefulWidget {
@@ -105,7 +106,33 @@ class _PartiesScreenState extends State<PartiesScreen> {
                                   p.phone!,
                                 if (p.city != null && p.city!.isNotEmpty) p.city!,
                               ].join(' • ')),
-                              trailing: const Icon(Icons.edit),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (p.phone != null && p.phone!.isNotEmpty)
+                                    IconButton(
+                                      icon: const Icon(Icons.chat, color: Colors.green),
+                                      tooltip: 'WhatsApp',
+                                      onPressed: () => CommunicationHelper.openWhatsApp(
+                                        phone: p.phone!,
+                                        message: 'Hello ${p.name},',
+                                      ),
+                                    ),
+                                  if (p.email != null && p.email!.isNotEmpty)
+                                    IconButton(
+                                      icon: const Icon(Icons.email_outlined),
+                                      tooltip: 'Email',
+                                      onPressed: () => CommunicationHelper.sendEmail(
+                                        to: p.email!,
+                                        subject: 'Message for ${p.name}',
+                                      ),
+                                    ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit),
+                                    onPressed: () => _showPartyForm(p),
+                                  ),
+                                ],
+                              ),
                               onTap: () => _showPartyForm(p),
                             );
                           },

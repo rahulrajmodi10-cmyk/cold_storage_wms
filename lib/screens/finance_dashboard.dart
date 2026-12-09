@@ -14,6 +14,7 @@ import '../services/purchase_order_service.dart';
 import '../services/sales_order_service.dart';
 import '../services/financial_report_service.dart';
 import 'parties_screen.dart';
+import 'gst_returns_screen.dart';
 
 class FinanceDashboard extends StatefulWidget {
   final ChartOfAccountsService chartOfAccountsService;
@@ -141,10 +142,25 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
           ),
           IconButton(
             icon: const Icon(Icons.people),
+            tooltip: 'Parties',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (context) => PartiesScreen(financeService: widget.financeService),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.receipt_long),
+            tooltip: 'GST Returns',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => GstReturnsScreen(
+                    gstReturnService: widget.gstReturnService,
+                    financeService: widget.financeService,
+                  ),
                 ),
               );
             },
