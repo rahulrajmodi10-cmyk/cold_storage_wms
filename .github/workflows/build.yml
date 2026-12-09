@@ -39,6 +39,13 @@ jobs:
         run: ls -la pubspec.lock
       - name: Get dependencies
         run: |
+          for i in 1 2 3; do
+            echo "Attempt $i of 3..."
+            flutter pub get --verbose && break
+            echo "Attempt $i failed, waiting 15 seconds..."
+            sleep 15
+          done
+        shell: bash
       - name: Analyze
         run: |
           echo "=== Flutter version ==="
@@ -77,6 +84,51 @@ jobs:
             flutter-deps-
       - name: Verify pubspec.lock exists
         run: ls -la pubspec.lock
+      - name: Get dependencies
+        run: flutter pub get --verbose
+      - name: Run tests
+        run: |
+          echo "=== Flutter version ==="
+          flutter --version
+          echo "=== Running flutter test test/ ==="
+          flutter test test/ --verbose 2>&1 | tee test_output.txt
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test_output.txt
+
+  build-android:
+    name: Build Android APK & App Bundle
+    runs-on: ubuntu-latest
+    needs: [analyze, test]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies for sqflite_common_ffi
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+          key: flutter-deps-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+          restore-keys: |
+            flutter-deps-
+      - name: Generate local.properties
+        run: |
+          echo "flutterRoot=$(dirname "$(dirname "$(command -v flutter)")")" > android/local.properties
+          echo "sdk.dir=${ANDROID_HOME:-/usr/lib/android-sdk}" >> android/local.properties
+          echo "=== local.properties contents ==="
+          cat android/local.properties
       - name: Get dependencies
         run: flutter pub get --verbose
       - name: Patch pub-cache plugins for AGP 9 (remove kotlin-android plugin)
