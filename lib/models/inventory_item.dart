@@ -11,6 +11,7 @@ class InventoryItem with BaseModel {
   final int quantity;
   final String unit;
   final int? locationId;
+  final int? partyId; // owning party (for loans against stock); null = house stock
   final int? expiryDate; // epoch ms
   final double? minTemp;
   final double? maxTemp;
@@ -30,6 +31,7 @@ class InventoryItem with BaseModel {
     required this.quantity,
     required this.unit,
     this.locationId,
+    this.partyId,
     this.expiryDate,
     this.minTemp,
     this.maxTemp,
@@ -49,6 +51,7 @@ class InventoryItem with BaseModel {
       'quantity': quantity,
       'unit': unit,
       'location_id': locationId,
+      'party_id': partyId,
       'expiry_date': expiryDate,
       'min_temp': minTemp,
       'max_temp': maxTemp,
@@ -67,6 +70,7 @@ class InventoryItem with BaseModel {
       quantity: m['quantity'] as int? ?? 0,
       unit: m['unit'] as String? ?? '',
       locationId: m['location_id'] as int?,
+      partyId: (m['party_id'] as num?)?.toInt(),
       expiryDate: m['expiry_date'] as int?,
       minTemp: (m['min_temp'] as num?)?.toDouble(),
       maxTemp: (m['max_temp'] as num?)?.toDouble(),

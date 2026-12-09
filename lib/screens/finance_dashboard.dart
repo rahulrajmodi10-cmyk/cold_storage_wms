@@ -14,6 +14,10 @@ import '../services/purchase_order_service.dart';
 import '../services/sales_order_service.dart';
 import '../services/financial_report_service.dart';
 import 'parties_screen.dart';
+import 'stock_loans_screen.dart';
+import '../service_locator.dart';
+import '../services/stock_loan_service.dart';
+import 'package:sqflite/sqflite.dart' show Database;
 import 'gst_returns_screen.dart';
 import '../utils/export_helper.dart';
 import '../services/bluetooth_print_service.dart';
@@ -145,6 +149,15 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
             },
           ),
           IconButton(
+            icon: const Icon(Icons.handshake_outlined),
+            tooltip: 'Loans against stock',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const StockLoansScreen()),
+              ).then((_) => _loadData());
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.people),
             tooltip: 'Parties',
             onPressed: () {
@@ -197,6 +210,8 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                     // P&L Summary Cards
                     _buildPLSummary(),
                     const SizedBox(height: 16),
+                    _buildStockLoansCard(),
+                    const SizedBox(height: 16),
                     // Balance Sheet Summary
                     _buildBalanceSheetSummary(),
                     const SizedBox(height: 16),
@@ -216,6 +231,45 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildStockLoansCard() {
+    return FutureBuilder<List<StockLoanSummary>>(
+      future: () async {
+        try {
+          final service = getIt.isRegistered<StockLoanService>()
+              ? getIt<StockLoanService>()
+              : StockLoanService(getIt<Database>());
+          return await service.listSummaries();
+        } catch (_) {
+          return <StockLoanSummary>[];
+        }
+      }(),
+      builder: (context, snapshot) {
+        final summaries = snapshot.data ?? const <StockLoanSummary>[];
+        final open = summaries.where((x) => !x.loan.isClosed).toList();
+        final outstanding = open.fold(0.0, (s, x) => s + x.outstandingTotal);
+        final overdue = open.where((x) => x.isOverdue).length;
+        final lowCover = open.where((x) => x.needsMarginCall && !x.isOverdue).length;
+        return Card(
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.handshake_outlined)),
+            title: const Text('Loans against stored stock'),
+            subtitle: Text(
+              '${open.length} open loan(s) • outstanding ${NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(outstanding)}'
+              '${overdue > 0 ? ' • $overdue overdue' : ''}'
+              '${lowCover > 0 ? ' • $lowCover low cover' : ''}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const StockLoansScreen()),
+              ).then((_) => _loadData());
+            },
+          ),
+        );
+      },
     );
   }
 

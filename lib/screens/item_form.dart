@@ -1,7 +1,11 @@
 // lib/screens/item_form.dart
 
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart' show Database;
+import '../service_locator.dart';
 import '../services/inventory_service.dart';
+import '../services/party_service.dart';
+import '../models/finance_models.dart';
 import '../models/inventory_item.dart';
 
 class ItemForm extends StatefulWidget {
@@ -29,6 +33,8 @@ class _ItemFormState extends State<ItemForm> {
   late TextEditingController _currentTempController;
   late TextEditingController _humidityController;
   String _status = 'IN_STOCK';
+  List<Party> _parties = [];
+  int? _partyId;
 
   @override
   void initState() {
@@ -46,6 +52,19 @@ class _ItemFormState extends State<ItemForm> {
     _currentTempController = TextEditingController(text: widget.item?.currentTemp?.toString() ?? '');
     _humidityController = TextEditingController(text: widget.item?.humidity?.toString() ?? '');
     _status = widget.item?.status ?? 'IN_STOCK';
+    _partyId = widget.item?.partyId;
+    _loadParties();
+  }
+
+  Future<void> _loadParties() async {
+    try {
+      final service = getIt.isRegistered<PartyService>()
+          ? getIt<PartyService>()
+          : PartyService(getIt<Database>());
+      final parties = await service.getParties(activeOnly: false);
+      if (!mounted) return;
+      setState(() => _parties = parties);
+    } catch (_) {}
   }
 
   @override
@@ -168,6 +187,20 @@ class _ItemFormState extends State<ItemForm> {
               ],
             ),
             const SizedBox(height: 16),
+            DropdownButtonFormField<int?>(
+              value: _partyId,
+              decoration: const InputDecoration(
+                labelText: 'Owning party (for loans against stock)',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('No party (house stock)')),
+                for (final p in _parties)
+                  DropdownMenuItem<int?>(value: p.id, child: Text(p.name)),
+              ],
+              onChanged: (v) => setState(() => _partyId = v),
+            ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _status,
               decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
@@ -198,6 +231,7 @@ class _ItemFormState extends State<ItemForm> {
       quantity: int.parse(_quantityController.text),
       unit: _unitController.text.trim(),
       locationId: _locationIdController.text.isNotEmpty ? int.parse(_locationIdController.text) : null,
+      partyId: _partyId,
       expiryDate: _expiryDateController.text.isNotEmpty ? int.parse(_expiryDateController.text) : null,
       minTemp: _minTempController.text.isNotEmpty ? double.parse(_minTempController.text) : null,
       maxTemp: _maxTempController.text.isNotEmpty ? double.parse(_maxTempController.text) : null,
