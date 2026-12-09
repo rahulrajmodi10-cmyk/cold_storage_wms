@@ -63,11 +63,16 @@ class AuthService {
       final blockInput = salt + _intToBytes(blockIndex);
       List<int> u = hmacSha256.convert(blockInput).bytes;
 
-      // Compute U2, U3, ..., Uiterations
+      // Compute U2, U3, ..., Uiterations:
+      // Ui = HMAC(password, U(i-1)), result = U1 XOR U2 XOR ... XOR Uc.
+      // (Order matters: advance u first, then XOR. XOR-ing before
+      // advancing duplicates U1 and drops Uc, which made verification
+      // disagree with the correct PBKDF2 used to seed the admin user
+      // in main.dart, so admin/admin123 could never log in.)
       var f = List<int>.from(u);
       for (int i = 1; i < iterations; i++) {
-        f = _xor(f, u);
         u = hmacSha256.convert(u).bytes;
+        f = _xor(f, u);
       }
 
       result.addAll(f);

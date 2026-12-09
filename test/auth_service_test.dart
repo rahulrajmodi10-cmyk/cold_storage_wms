@@ -239,7 +239,8 @@ void main() {
   });
 }
 
-/// Helper function to compute PBKDF2 hash - matches the implementation in AuthService
+/// Helper function to compute standard PBKDF2-HMAC-SHA256 hash
+/// (matches AuthService._pbkdf2 and Python hashlib.pbkdf2_hmac)
 List<int> _computePbkdf2(
   List<int> passwordBytes,
   List<int> salt,
@@ -257,8 +258,8 @@ List<int> _computePbkdf2(
 
     var f = List<int>.from(u);
     for (int i = 1; i < iterations; i++) {
-      f = _xor(f, u);
       u = hmacSha256.convert(u).bytes;
+      f = _xor(f, u);
     }
 
     result.addAll(f);
