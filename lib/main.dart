@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactorySqflitePlugin;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 import 'service_locator.dart';
@@ -12,10 +14,22 @@ import 'services/sla_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfi;
+  // Use the sqflite plugin factory on Android/iOS. The FFI factory is
+  // desktop-only: its default databases path is a relative
+  // '.dart_tool/sqflite_common_ffi/databases' folder, which is not
+  // writable on Android, so openDatabase always failed on device
+  // ("Database initialization failed"). Desktop/tests keep FFI.
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    databaseFactory = databaseFactorySqflitePlugin;
+  } else {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
 
   bool dbInitSuccess = false;
+  String? dbInitError;
   try {
     final db = await _initDatabase();
     setupServiceLocator(db);
@@ -24,10 +38,11 @@ void main() async {
     } catch (_) {}
     dbInitSuccess = true;
   } catch (e, s) {
+    dbInitError = '$e';
     debugPrint('Database init failed: $e\n$s');
   }
 
-  runApp(ColdStorageWMS(dbInitSuccess: dbInitSuccess));
+  runApp(ColdStorageWMS(dbInitSuccess: dbInitSuccess, dbInitError: dbInitError));
 }
 
 Future<Database> _initDatabase() async {
@@ -46,7 +61,8 @@ Future<Database> _initDatabase() async {
 
 class ColdStorageWMS extends StatelessWidget {
   final bool dbInitSuccess;
-  const ColdStorageWMS({super.key, required this.dbInitSuccess});
+  final String? dbInitError;
+  const ColdStorageWMS({super.key, required this.dbInitSuccess, this.dbInitError});
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +144,7 @@ class ColdStorageWMS extends StatelessWidget {
         chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), side: const BorderSide(color: Color(0xFFE6EAF2))),
         dividerTheme: const DividerThemeData(color: Color(0xFFE6EAF2), thickness: 1),
       ),
-      home: dbInitSuccess ? const AuthGate() : const DatabaseErrorScreen(),
+      home: dbInitSuccess ? const AuthGate() : DatabaseErrorScreen(errorMessage: dbInitError),
     );
   }
 }
@@ -205,7 +221,8 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class DatabaseErrorScreen extends StatefulWidget {
-  const DatabaseErrorScreen({super.key});
+  final String? errorMessage;
+  const DatabaseErrorScreen({super.key, this.errorMessage});
   @override
   State<DatabaseErrorScreen> createState() => _DatabaseErrorScreenState();
 }
@@ -258,6 +275,7 @@ class _DatabaseErrorScreenState extends State<DatabaseErrorScreen> {
                   const Text('Database initialization failed', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 10),
                   const Text('Could not open the local database. You can continue in limited mode (data will not persist).', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B))),
+                  if (widget.errorMessage != null) ...[const SizedBox(height: 10), Text(widget.errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12))],
                   if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center)],
                   const SizedBox(height: 18),
                   SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _starting ? null : _continueInLimitedMode, child: Text(_starting ? 'Starting...' : 'Continue in limited mode'))),
