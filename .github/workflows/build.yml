@@ -81,25 +81,15 @@ jobs:
         run: flutter pub get --verbose
       - name: Patch pub-cache plugins for AGP 9 (remove kotlin-android plugin)
         run: |
-          python3 - <<'PY'
-          import os, glob, re
-          pub = os.path.expanduser('~/.pub-cache/hosted/pub.dev')
-          changed = []
-          for pat in ['*/android/build.gradle', '*/android/build.gradle.kts']:
-            for p in glob.glob(os.path.join(pub, pat)):
-              s = open(p, errors='ignore').read()
-              s2 = s
-              s2 = re.sub(r"(?m)^\s*apply\s+plugin\s*:\s*['\"]kotlin-android['\"]\s*$\n?", '', s2)
-              s2 = re.sub(r"(?m)^\s*apply\s+plugin\s*:\s*['\"]org.jetbrains.kotlin.android['\"]\s*$\n?", '', s2)
-              s2 = re.sub(r"(?m)^\s*id\s*\(?['\"]org\.jetbrains\.kotlin\.android['\"]\)?[^\n]*$\n?", '', s2)
-              s2 = re.sub(r"(?m)^\s*alias\s*\(\s*libs\.plugins\.kotlin\.android\s*\)[^\n]*$\n?", '', s2)
-              if s2 != s:
-                open(p, 'w').write(s2)
-                changed.append(p)
-          print('patched', len(changed))
-          for c in changed[:20]:
-            print(' -', c)
-          PY
+          PUB="$HOME/.pub-cache/hosted/pub.dev"
+          if [ -d "$PUB" ]; then
+            find "$PUB" \( -name build.gradle -o -name build.gradle.kts \) -path '*/android/*' | while read -r f; do
+              if grep -qE "kotlin-android|org.jetbrains.kotlin.android" "$f"; then
+                sed -i.bak -E "/apply[[:space:]]+plugin:[[:space:]]*['\"]kotlin-android['\"]/d; /apply[[:space:]]+plugin:[[:space:]]*['\"]org.jetbrains.kotlin.android['\"]/d; /id[[:space:]]*\\(?['\"]org.jetbrains.kotlin.android['\"]\\)?/d; /alias\\(libs.plugins.kotlin.android\\)/d" "$f"
+                echo "patched: $f"
+              fi
+            done
+          fi
       - name: Verify Android SDK
         run: |
           echo "ANDROID_HOME: $ANDROID_HOME"
