@@ -19,14 +19,14 @@ if (keyPropertiesFile.exists()) {
 
 dependencies {
     // Core library desugaring for flutter_local_notifications (Java 8+ APIs)
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 android {
     namespace = "com.example.cold_storage_wms"
-    compileSdk = 34
-    // build-tools 33.0.0 works better on this Android environment for ProtoLog compatibility
-    buildToolsVersion = "33.0.0"
+    // Plugins (camera_android_camerax, google_maps, etc.) require compileSdk >= 36
+    compileSdk = flutter.compileSdkVersion
+    // buildToolsVersion intentionally unset: use the AGP 9.3 default build-tools
     // Use Flutter default NDK version
     ndkVersion = "28.2.13676358"
 
