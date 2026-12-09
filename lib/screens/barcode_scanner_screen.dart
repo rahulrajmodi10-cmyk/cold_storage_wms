@@ -10,7 +10,10 @@ import '../services/batch_scan_session_service.dart';
 import '../services/batch_scan_item_service.dart';
 import '../services/label_print_service.dart';
 import '../services/printer_config_service.dart';
+import '../services/inventory_service.dart';
+import '../services/gatepass_service.dart';
 import '../models/gatepass_barcode_models.dart';
+import '../models/inventory_item.dart';
 class BarcodeScannerScreen extends StatefulWidget {
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
@@ -19,6 +22,8 @@ class BarcodeScannerScreen extends StatefulWidget {
   final BatchScanItemService batchScanItemService;
   final LabelPrintJobService labelPrintJobService;
   final PrinterConfigService printerConfigService;
+  final InventoryService? inventoryService;
+  final GatepassService? gatepassService;
 
   const BarcodeScannerScreen({
     super.key,
@@ -29,6 +34,8 @@ class BarcodeScannerScreen extends StatefulWidget {
     required this.batchScanItemService,
     required this.labelPrintJobService,
     required this.printerConfigService,
+    this.inventoryService,
+    this.gatepassService,
   });
 
   @override
@@ -47,6 +54,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
   BarcodeScan? _lastScanResult;
   String _scanType = 'RECEIVING';
   int? _scanLocationId;
+  InventoryItem? _lastItem;
+  Gatepass? _lastGatepass;
 
   // Batch scan
   BatchScanSession? _activeBatchSession;
@@ -86,6 +95,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
   Future<void> _simulateScan(String value) async {
     // In real app, this would use mobile_scanner or similar package
     final barcode = await widget.barcodeService.getBarcodeByValue(value);
+    InventoryItem? item;
+    Gatepass? gatepass;
+
+    if (barcode != null) {
+      if (barcode.entityType == 'INVENTORY_ITEM' && widget.inventoryService != null) {
+        item = await widget.inventoryService!.getItemById(barcode.entityId);
+      } else if (barcode.entityType == 'GATEPASS' && widget.gatepassService != null) {
+        gatepass = await widget.gatepassService!.getGatepass(barcode.entityId);
+      }
+    }
 
     final scan = BarcodeScan(
       barcodeValue: value,
@@ -105,12 +124,17 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
 
     setState(() {
       _lastScanResult = scan;
+      _lastItem = item;
+      _lastGatepass = gatepass;
     });
 
     if (barcode != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Scanned: ${barcode.entityType} - ${barcode.barcodeValue}')),
-      );
+      final label = item != null
+          ? 'Item ${item.sku} (${item.name})'
+          : gatepass != null
+              ? 'Gatepass ${gatepass.gatepassNumber}'
+              : '${barcode.entityType} #${barcode.entityId}';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Scanned: $label')));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Barcode not found in system'), backgroundColor: Colors.orange),
@@ -327,6 +351,23 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                       _buildDetailRow('Entity ID', _lastScanResult!.entityId.toString()),
                     _buildDetailRow('Scan Type', _lastScanResult!.scanType ?? 'N/A'),
                     _buildDetailRow('Time', DateFormat('HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(_lastScanResult!.timestamp))),
+                    if (_lastItem != null) ...[
+                      const Divider(height: 20),
+                      const Text('Linked Inventory Item', style: TextStyle(fontWeight: FontWeight.bold)),
+                      _buildDetailRow('SKU', _lastItem!.sku),
+                      _buildDetailRow('Name', _lastItem!.name),
+                      _buildDetailRow('Qty', '${_lastItem!.quantity} ${_lastItem!.unit}'),
+                      _buildDetailRow('Status', _lastItem!.status),
+                      _buildDetailRow('Location', _lastItem!.locationId?.toString() ?? 'N/A'),
+                    ],
+                    if (_lastGatepass != null) ...[
+                      const Divider(height: 20),
+                      const Text('Linked Gatepass', style: TextStyle(fontWeight: FontWeight.bold)),
+                      _buildDetailRow('Number', _lastGatepass!.gatepassNumber),
+                      _buildDetailRow('Status', _lastGatepass!.status),
+                      _buildDetailRow('Vehicle', _lastGatepass!.vehicleNumber ?? 'N/A'),
+                      _buildDetailRow('Driver', _lastGatepass!.driverName ?? 'N/A'),
+                    ],
                   ],
                 ),
               ),
