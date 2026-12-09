@@ -49,6 +49,7 @@ import 'services/printer_config_service.dart';
 import 'services/camera_ai_service.dart';
 import 'services/auth_service.dart';
 import 'db/migrations/migration_registry.dart';
+import 'services/sla_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +60,8 @@ void main() async {
   try {
     final db = await _initDatabase();
     setupServiceLocator(db);
+    // Start background SLA/expiry checks (safe no-op if already started).
+    try { getIt<SLAService>().start(); } catch (_) {}
     dbInitSuccess = true;
   } catch (e, s) {
     // Log error but don't block UI - app can still function with cached/in-memory data

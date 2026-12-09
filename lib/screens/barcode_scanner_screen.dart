@@ -13,6 +13,7 @@ import '../services/printer_config_service.dart';
 import '../services/inventory_service.dart';
 import '../services/gatepass_service.dart';
 import '../services/dispatch_service.dart';
+import '../services/picking_service.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/inventory_item.dart';
 class BarcodeScannerScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class BarcodeScannerScreen extends StatefulWidget {
   final InventoryService? inventoryService;
   final GatepassService? gatepassService;
   final DispatchService? dispatchService;
+  final PickingService? pickingService;
   final int userId;
 
   const BarcodeScannerScreen({
@@ -40,6 +42,7 @@ class BarcodeScannerScreen extends StatefulWidget {
     this.inventoryService,
     this.gatepassService,
     this.dispatchService,
+    this.pickingService,
     this.userId = 1,
   });
 
@@ -98,6 +101,63 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
   }
 
 
+
+  Future<void> _quickItemAction(String action) async {
+    final item = _lastItem;
+    if (item == null || item.id == null) return;
+    final qtyController = TextEditingController(text: '1');
+    final recipientController = TextEditingController(text: 'Customer');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(action == 'pick' ? 'Create Pick Request' : 'Create Dispatch Gatepass'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Item: ${item.sku} (${item.name})'),
+            TextField(controller: qtyController, decoration: const InputDecoration(labelText: 'Quantity'), keyboardType: TextInputType.number),
+            if (action == 'dispatch')
+              TextField(controller: recipientController, decoration: const InputDecoration(labelText: 'Recipient')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final qty = int.tryParse(qtyController.text.trim()) ?? 0;
+    if (qty <= 0) return;
+    try {
+      final itemId = item.id!;
+      if (action == 'pick') {
+        if (widget.pickingService == null) throw StateError('Picking service unavailable');
+        final id = await widget.pickingService!.createPickRequest(
+          itemId: itemId,
+          quantity: qty,
+          operatorId: widget.userId,
+          userId: widget.userId,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pick request created (ID: $id) for ${item.sku}')));
+      } else {
+        if (widget.dispatchService == null) throw StateError('Dispatch service unavailable');
+        final id = await widget.dispatchService!.createDispatchGatepass(
+          itemId: itemId,
+          quantity: qty,
+          operatorId: widget.userId,
+          recipient: recipientController.text.trim().isEmpty ? 'Customer' : recipientController.text.trim(),
+          userId: widget.userId,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Dispatch gatepass created (ID: $id) for ${item.sku}')));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+    }
+  }
   Future<void> _quickGatepassAction(String action) async {
     final gp = _lastGatepass;
     if (gp?.id == null || widget.gatepassService == null) return;
@@ -407,16 +467,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                             label: const Text('Complete/Exit'),
                             onPressed: () => _quickGatepassAction('complete'),
                           ),
-                        if (_lastItem != null)
+                        if (_lastItem != null) ...[
                           OutlinedButton.icon(
-                            icon: const Icon(Icons.inventory_2),
-                            label: const Text('Use in Operations'),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Item ${_lastItem!.sku} (ID ${_lastItem!.id}) ready - open Operations tab to receive/pick/dispatch.')),
-                              );
-                            },
+                            icon: const Icon(Icons.playlist_add),
+                            label: const Text('Pick Request'),
+                            onPressed: () => _quickItemAction('pick'),
                           ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.local_shipping),
+                            label: const Text('Dispatch Gatepass'),
+                            onPressed: () => _quickItemAction('dispatch'),
+                          ),
+                        ],
                       ]),
                     ],
                   ],

@@ -15,6 +15,7 @@ import '../services/sales_order_service.dart';
 import '../services/financial_report_service.dart';
 import 'parties_screen.dart';
 import 'gst_returns_screen.dart';
+import '../utils/export_helper.dart';
 
 class FinanceDashboard extends StatefulWidget {
   final ChartOfAccountsService chartOfAccountsService;
@@ -164,6 +165,11 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 ),
               );
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.download),
+            tooltip: 'Export finance summary',
+            onPressed: _exportSummary,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -382,6 +388,29 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     );
   }
 
+
+  Future<void> _exportSummary() async {
+    final revenue = _profitLoss?['revenue'] as double? ?? 0;
+    final expenses = _profitLoss?['expense'] as double? ?? 0;
+    final netProfit = _profitLoss?['net_profit'] as double? ?? 0;
+    final totalAssets = _balanceSheet?['total_assets'] as double? ?? 0;
+    final totalLiabilities = _balanceSheet?['total_liabilities'] as double? ?? 0;
+    final totalEquity = _balanceSheet?['total_equity'] as double? ?? 0;
+    final lines = [
+      'Revenue: ₹${revenue.toStringAsFixed(2)}',
+      'Expenses: ₹${expenses.toStringAsFixed(2)}',
+      'Net Profit: ₹${netProfit.toStringAsFixed(2)}',
+      'Total Assets: ₹${totalAssets.toStringAsFixed(2)}',
+      'Total Liabilities: ₹${totalLiabilities.toStringAsFixed(2)}',
+      'Total Equity: ₹${totalEquity.toStringAsFixed(2)}',
+      'Aged Receivables buckets: ${_agedReceivables.length}',
+      'Aged Payables buckets: ${_agedPayables.length}',
+    ];
+    final file = await ExportHelper.saveSimplePdf('finance_summary', 'Finance Summary', lines);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF saved: ${file.path}')));
+    await ExportHelper.shareFile(file, subject: 'Finance Summary', text: 'Finance summary report');
+  }
   Widget _buildTrialBalance() {
     return Card(
       child: Padding(

@@ -13,6 +13,7 @@ import '../services/loading_bay_service.dart';
 import '../services/inventory_service.dart';
 import '../services/barcode_service.dart';
 import '../models/gatepass_barcode_models.dart';
+import '../utils/export_helper.dart';
 
 class GatepassScreen extends StatefulWidget {
   final GatepassTypeService gatepassTypeService;
@@ -91,6 +92,8 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
           ],
         ),
         actions: [
+          IconButton(icon: const Icon(Icons.download), tooltip: 'Export CSV', onPressed: _exportCsv),
+          IconButton(icon: const Icon(Icons.picture_as_pdf), tooltip: 'Export PDF', onPressed: _exportPdf),
           PopupMenuButton<String>(
             initialValue: _filterStatus,
             onSelected: (value) {
@@ -271,9 +274,25 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
               onTap: () => _showQRCode(gp),
             ),
             ListTile(
-              leading: const Icon(Icons.print),
-              title: const Text('Print Gatepass'),
-              onTap: () {},
+              leading: const Icon(Icons.picture_as_pdf),
+              title: const Text('Export/Share Gatepass PDF'),
+              onTap: () async {
+                Navigator.pop(context);
+                final file = await ExportHelper.saveSimplePdf(
+                  'gatepass_${gp.gatepassNumber}',
+                  'Gatepass ${gp.gatepassNumber}',
+                  [
+                    'Number: ${gp.gatepassNumber}',
+                    'Status: ${gp.status}',
+                    'Vehicle: ${gp.vehicleNumber ?? '-'}',
+                    'Driver: ${gp.driverName ?? '-'}',
+                    'Items: ${gp.totalItems}',
+                    'Quantity: ${gp.totalQuantity}',
+                    'Weight: ${gp.totalWeight}',
+                  ],
+                );
+                await ExportHelper.shareFile(file, subject: 'Gatepass ${gp.gatepassNumber}', text: 'Gatepass ${gp.gatepassNumber}');
+              },
             ),
           ],
         ),
@@ -333,6 +352,25 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
     );
   }
 
+
+  Future<void> _exportCsv() async {
+    final file = await ExportHelper.saveCsv(
+      'gatepasses',
+      ['id','number','status','vehicle','driver','items','qty','weight','requestedDate'],
+      _gatepasses.map((g) => [g.id, g.gatepassNumber, g.status, g.vehicleNumber ?? '', g.driverName ?? '', g.totalItems, g.totalQuantity, g.totalWeight, g.requestedDate ?? '']).toList(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV saved: ${file.path}')));
+    await ExportHelper.shareFile(file, subject: 'Gatepass CSV export');
+  }
+
+  Future<void> _exportPdf() async {
+    final lines = _gatepasses.take(200).map((g) => '${g.gatepassNumber} | ${g.status} | ${g.vehicleNumber ?? '-'} | items:${g.totalItems} qty:${g.totalQuantity}').toList();
+    final file = await ExportHelper.saveSimplePdf('gatepasses', 'Gatepass Report', lines.isEmpty ? ['No gatepasses'] : lines);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF saved: ${file.path}')));
+    await ExportHelper.shareFile(file, subject: 'Gatepass PDF report');
+  }
   void _showQRCode(Gatepass gp) {
     final qrData = widget.barcodeService.generateGatepassQR(gp);
     showDialog(

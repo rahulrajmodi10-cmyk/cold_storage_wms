@@ -54,6 +54,7 @@ import 'parties_screen.dart';
 import 'alerts_screen.dart';
 import 'operations_screen.dart';
 import 'login_screen.dart';
+import 'settings_screen.dart';
 import 'package:sqflite/sqflite.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -318,6 +319,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
     });
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(db: getIt<Database>(), role: widget.role),
+      ),
+    );
+  }
+
   Widget _buildSummaryCard({
     required BuildContext context,
     required String title,
@@ -452,6 +461,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
           PopupMenuButton<String>(
             onSelected: (v) async {
+              if (v == 'settings') {
+                _openSettings();
+                return;
+              }
               if (v == 'logout') {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove('logged_in_user_id');
@@ -476,6 +489,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 child: Text('${widget.username} (${widget.role})'),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'settings',
+                child: Text('Settings / Backup'),
+              ),
               const PopupMenuItem<String>(
                 value: 'logout',
                 child: Text('Logout'),
@@ -768,6 +785,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         inventoryService: widget.inventoryService,
         gatepassService: widget.gatepassService,
         dispatchService: widget.dispatchService,
+        pickingService: widget.pickingService,
         userId: widget.userId,
       ),
       PartiesScreen(

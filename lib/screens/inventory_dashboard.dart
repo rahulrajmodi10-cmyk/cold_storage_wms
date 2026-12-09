@@ -5,6 +5,7 @@ import '../services/inventory_service.dart';
 import '../services/location_service.dart';
 import '../models/inventory_item.dart';
 import 'item_form.dart';
+import '../utils/export_helper.dart';
 
 class InventoryDashboard extends StatefulWidget {
   final InventoryService inventoryService;
@@ -54,6 +55,16 @@ class _InventoryDashboardState extends State<InventoryDashboard> {
       appBar: AppBar(
         title: const Text('Inventory Dashboard'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.download),
+            tooltip: 'Export CSV',
+            onPressed: _exportCsv,
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            tooltip: 'Export PDF',
+            onPressed: _exportPdf,
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => _showItemForm(),
@@ -165,6 +176,25 @@ class _InventoryDashboardState extends State<InventoryDashboard> {
     if (result == true) _loadItems();
   }
 
+
+  Future<void> _exportCsv() async {
+    final file = await ExportHelper.saveCsv(
+      'inventory',
+      ['id','sku','name','category','quantity','unit','locationId','status','expiryDate'],
+      _items.map((i) => [i.id, i.sku, i.name, i.category, i.quantity, i.unit, i.locationId ?? '', i.status, i.expiryDate ?? '']).toList(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV saved: ${file.path}')));
+    await ExportHelper.shareFile(file, subject: 'Inventory CSV export', text: 'Inventory export (${_items.length} items)');
+  }
+
+  Future<void> _exportPdf() async {
+    final lines = _items.take(200).map((i) => '${i.sku} | ${i.name} | ${i.quantity} ${i.unit} | ${i.status} | loc:${i.locationId ?? '-'}').toList();
+    final file = await ExportHelper.saveSimplePdf('inventory', 'Inventory Report', lines.isEmpty ? ['No items'] : lines);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF saved: ${file.path}')));
+    await ExportHelper.shareFile(file, subject: 'Inventory PDF report', text: 'Inventory report (${_items.length} items)');
+  }
   void _showItemDetail(InventoryItem item) {
     showModalBottomSheet(
       context: context,
