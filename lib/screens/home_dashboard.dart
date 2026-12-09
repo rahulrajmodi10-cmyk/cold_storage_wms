@@ -1,5 +1,3 @@
-// lib/screens/home_dashboard.dart
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../service_locator.dart';
@@ -73,8 +71,6 @@ class HomeDashboard extends StatefulWidget {
   final DispatchService dispatchService;
   final SLAService slaService;
   final AuditService auditService;
-
-  // Finance services required by FinanceDashboard
   final ChartOfAccountsService chartOfAccountsService;
   final TaxRateService taxRateService;
   final InvoiceService invoiceService;
@@ -86,8 +82,6 @@ class HomeDashboard extends StatefulWidget {
   final PurchaseOrderService purchaseOrderService;
   final SalesOrderService salesOrderService;
   final FinancialReportService financialReportService;
-
-  // Logistics services required by LogisticsDashboard
   final CarrierService carrierService;
   final VehicleService vehicleService;
   final ShipmentService shipmentService;
@@ -99,8 +93,6 @@ class HomeDashboard extends StatefulWidget {
   final LoadPlanItemService loadPlanItemService;
   final VehicleMaintenanceService vehicleMaintenanceService;
   final LogisticsAnalyticsService logisticsAnalyticsService;
-
-  // Gatepass services required by GatepassScreen and GatepassBarcodeService
   final GatepassTypeService gatepassTypeService;
   final GatepassItemService gatepassItemService;
   final SecurityGateService securityGateService;
@@ -108,15 +100,11 @@ class HomeDashboard extends StatefulWidget {
   final GatepassApprovalService gatepassApprovalService;
   final DispatchScheduleService dispatchScheduleService;
   final LoadingBayService loadingBayService;
-
-  // Barcode services required by BarcodeScannerScreen and GatepassScreen
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
   final BarcodeScanService barcodeScanService;
   final BatchScanSessionService batchScanSessionService;
   final BatchScanItemService batchScanItemService;
-
-  // Printing services required by BarcodeScannerScreen
   final LabelPrintJobService labelPrintJobService;
   final PrinterConfigService printerConfigService;
 
@@ -159,7 +147,6 @@ class HomeDashboard extends StatefulWidget {
     required this.loadPlanItemService,
     required this.vehicleMaintenanceService,
     required this.logisticsAnalyticsService,
-    // Gatepass services
     required this.gatepassTypeService,
     required this.gatepassItemService,
     required this.securityGateService,
@@ -167,13 +154,11 @@ class HomeDashboard extends StatefulWidget {
     required this.gatepassApprovalService,
     required this.dispatchScheduleService,
     required this.loadingBayService,
-    // Barcode services
     required this.barcodeDefinitionService,
     required this.barcodeService,
     required this.barcodeScanService,
     required this.batchScanSessionService,
     required this.batchScanItemService,
-    // Printing services
     required this.labelPrintJobService,
     required this.printerConfigService,
   });
@@ -243,54 +228,54 @@ class HomeDashboard extends StatefulWidget {
 }
 
 class _HomeDashboardState extends State<HomeDashboard> {
-  int _currentIndex = 0;
+  int _index = 0;
   late Future<DashboardStats> _statsFuture;
   int _unreadAlerts = 0;
+
+  static const _tabs = <_NavTab>[
+    _NavTab('Home', Icons.home_outlined, Icons.home),
+    _NavTab('Inventory', Icons.inventory_2_outlined, Icons.inventory_2),
+    _NavTab('Finance', Icons.account_balance_outlined, Icons.account_balance),
+    _NavTab('Logistics', Icons.local_shipping_outlined, Icons.local_shipping),
+    _NavTab('Camera', Icons.videocam_outlined, Icons.videocam),
+    _NavTab('Gatepass', Icons.badge_outlined, Icons.badge),
+    _NavTab('Scanner', Icons.qr_code_scanner, Icons.qr_code_scanner),
+    _NavTab('Parties', Icons.people_outline, Icons.people),
+    _NavTab('Operations', Icons.handyman_outlined, Icons.handyman),
+    _NavTab('Alerts', Icons.notifications_outlined, Icons.notifications),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = _loadDashboardStats();
+    _statsFuture = _loadStats();
     _loadUnreadAlerts();
   }
 
-  Future<DashboardStats> _loadDashboardStats() async {
-    // Inventory stats
+  Future<DashboardStats> _loadStats() async {
     final inventoryItems = await widget.inventoryService.getAllItems();
-    final totalItems = inventoryItems.length;
-    final inStockItems = inventoryItems.where((i) => i.status == 'IN_STOCK').length;
+    final inStock = inventoryItems.where((i) => i.status == 'IN_STOCK').length;
     final expiringSoon = inventoryItems.where((i) {
       if (i.expiryDate == null) return false;
       final expiry = DateTime.fromMillisecondsSinceEpoch(i.expiryDate!);
       final now = DateTime.now();
       return expiry.difference(now).inDays <= 7 && expiry.isAfter(now);
     }).length;
-
-    // Location stats
     final locations = await widget.locationService.getAllLocations();
     final fullLocations = locations.where((l) => l.currentUtilization >= l.capacity * 0.85).length;
-
-    // Finance stats
     int pendingInvoices = 0;
     try {
       final invoices = await widget.financeService.getAllInvoices();
       pendingInvoices = invoices.where((i) => i.status == 'DRAFT' || i.status == 'PENDING').length;
-    } catch (_) {
-      // Handle gracefully if finance module not initialized
-    }
-
-    // Gatepass stats
+    } catch (_) {}
     int pendingGatepasses = 0;
     try {
       final gatepasses = await widget.gatepassService.getGatepasses();
       pendingGatepasses = gatepasses.where((g) => g.status == 'PENDING' || g.status == 'APPROVED').length;
-    } catch (_) {
-      // Handle gracefully
-    }
-
+    } catch (_) {}
     return DashboardStats(
-      totalInventoryItems: totalItems,
-      inStockItems: inStockItems,
+      totalInventoryItems: inventoryItems.length,
+      inStockItems: inStock,
       expiringSoon: expiringSoon,
       fullLocations: fullLocations,
       totalLocations: locations.length,
@@ -303,434 +288,143 @@ class _HomeDashboardState extends State<HomeDashboard> {
     try {
       final alerts = await widget.auditService.getRecentAlerts(limit: 20);
       final unread = alerts.where((a) => !a.acknowledged).length;
-      if (mounted) {
-        setState(() {
-          _unreadAlerts = unread;
-        });
-      }
-    } catch (_) {
-      // Handle gracefully
-    }
+      if (mounted) setState(() => _unreadAlerts = unread);
+    } catch (_) {}
   }
 
-  void _navigateToScreen(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-  }
+  void _go(int i) => setState(() => _index = i);
 
   void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SettingsScreen(db: getIt<Database>(), role: widget.role),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(db: getIt<Database>(), role: widget.role)));
   }
 
-  Widget _buildSummaryCard({
-    required BuildContext context,
-    required String title,
-    required dynamic value,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      elevation: 4,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 24),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value is int
-                          ? value.toString()
-                          : value.toString(),
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickAction({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required VoidCallback onTap,
-    Color? color,
-  }) {
-    return Card(
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 32, color: color ?? Theme.of(context).primaryColor),
-              const SizedBox(height: 8),
-              Text(title, textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAlertBadge() {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        const Icon(Icons.notifications_outlined),
-        if (_unreadAlerts > 0)
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: const BoxDecoration(
-                color: Colors.red,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  _unreadAlerts > 99 ? '99+' : _unreadAlerts.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+  Future<void> _logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('logged_in_user_id');
+    await prefs.remove('logged_in_username');
+    await prefs.remove('logged_in_role');
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => LoginScreen(db: getIt<Database>(), authService: getIt.isRegistered<AuthService>() ? getIt<AuthService>() : null)),
+      (route) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final useRail = width >= 900;
+    final body = _buildBody();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cold Storage WMS'),
+        elevation: 0,
+        titleSpacing: 16,
+        title: Text(_index == 0 ? 'Cold Storage WMS' : _tabs[_index].label),
         actions: [
+          IconButton(
+            tooltip: 'Alerts',
+            onPressed: () => _go(9),
+            icon: Badge(
+              isLabelVisible: _unreadAlerts > 0,
+              label: Text(_unreadAlerts > 99 ? '99+' : '$_unreadAlerts'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          IconButton(
+            tooltip: 'Logout',
+            onPressed: _logout,
+            icon: const Icon(Icons.logout),
+          ),
           Padding(
-            padding: const EdgeInsets.only(right: 12.0),
-            child: Builder(
-              builder: (context) => IconButton(
-                icon: _buildAlertBadge(),
-                onPressed: () {
-                  _navigateToScreen(9);
-                },
-              ),
-            ),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'settings') {
-                _openSettings();
-                return;
-              }
-              if (v == 'logout') {
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.remove('logged_in_user_id');
-                await prefs.remove('logged_in_username');
-                await prefs.remove('logged_in_role');
-                if (!context.mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(
-                    builder: (_) => LoginScreen(
-                      db: getIt<Database>(),
-                      authService: getIt.isRegistered<AuthService>() ? getIt<AuthService>() : null,
-                    ),
-                  ),
-                  (route) => false,
-                );
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                enabled: false,
-                value: 'user',
-                child: Text('${widget.username} (${widget.role})'),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem<String>(
-                value: 'settings',
-                child: Text('Settings / Backup'),
-              ),
-              const PopupMenuItem<String>(
-                value: 'logout',
-                child: Text('Logout'),
-              ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: CircleAvatar(child: Text(widget.username[0].toUpperCase())),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Row(
-        children: [
-          // Navigation Rail
-          NavigationRail(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: _navigateToScreen,
-            labelType: NavigationRailLabelType.all,
-            minWidth: 100,
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.dashboard),
-                label: Text('Dashboard'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                label: Text('Inventory'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.account_balance_outlined),
-                label: Text('Finance'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.local_shipping_outlined),
-                label: Text('Logistics'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.videocam_outlined),
-                label: Text('AI Camera'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.badge_outlined),
-                label: Text('Gatepass'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.qr_code_scanner_outlined),
-                label: Text('Scanner'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.people_outline),
-                label: Text('Parties'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.handyman_outlined),
-                label: Text('Operations'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.notifications),
-                label: Text('Alerts'),
-              ),
-            ],
-          ),
-          // Main Content
-          Expanded(
-            child: _currentIndex == 0
-                ? _buildDashboardContent()
-                : _buildMainContent(),
+            padding: const EdgeInsets.only(right: 12, left: 4),
+            child: Center(child: Text(widget.username, style: const TextStyle(fontSize: 13))),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildDashboardContent() {
-    return FutureBuilder<DashboardStats>(
-      future: _statsFuture,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final stats = snapshot.data!;
-
-        return RefreshIndicator(
-          onRefresh: () async {
-            setState(() {
-              _statsFuture = _loadDashboardStats();
-              _loadUnreadAlerts();
-            });
-          },
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: useRail
+          ? Row(
               children: [
-                Text(
-                  'Overview',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                NavigationRail(
+                  selectedIndex: _index,
+                  onDestinationSelected: _go,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [for (final t in _tabs) NavigationRailDestination(icon: Icon(t.icon), selectedIcon: Icon(t.selectedIcon), label: Text(t.label))],
                 ),
-                const SizedBox(height: 16),
-
-                // Summary Cards Row
-                GridView.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.0,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'Total Items',
-                      value: stats.totalInventoryItems,
-                      icon: Icons.inventory,
-                      color: Colors.blue,
-                      onTap: () => _navigateToScreen(1),
-                    ),
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'In Stock',
-                      value: stats.inStockItems,
-                      icon: Icons.check_circle,
-                      color: Colors.green,
-                      onTap: () => _navigateToScreen(1),
-                    ),
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'Expiring Soon',
-                      value: stats.expiringSoon,
-                      icon: Icons.warning,
-                      color: Colors.orange,
-                      onTap: () => _navigateToScreen(1),
-                    ),
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'Full Locations',
-                      value: '${stats.fullLocations}/${stats.totalLocations}',
-                      icon: Icons.storage,
-                      color: Colors.red,
-                      onTap: () {},
-                    ),
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'Pending Gatepasses',
-                      value: stats.pendingGatepasses,
-                      icon: Icons.drive_eta,
-                      color: Colors.purple,
-                      onTap: () => _navigateToScreen(5),
-                    ),
-                    _buildSummaryCard(
-                      context: context,
-                      title: 'Pending Invoices',
-                      value: stats.pendingInvoices,
-                      icon: Icons.receipt_long,
-                      color: Colors.indigo,
-                      onTap: () => _navigateToScreen(2),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                // Quick Actions
-                Text(
-                  'Quick Actions',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 0.9,
-                  children: [
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Scan Item',
-                      icon: Icons.qr_code,
-                      onTap: () => _navigateToScreen(6),
-                      color: Colors.blue,
-                    ),
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Add Item',
-                      icon: Icons.add_box,
-                      onTap: () => _navigateToScreen(1),
-                      color: Colors.green,
-                    ),
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Camera Count',
-                      icon: Icons.videocam,
-                      onTap: () => _navigateToScreen(4),
-                      color: Colors.purple,
-                    ),
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Create Gatepass',
-                      icon: Icons.drive_eta,
-                      onTap: () => _navigateToScreen(5),
-                      color: Colors.orange,
-                    ),
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Create Invoice',
-                      icon: Icons.receipt,
-                      onTap: () => _navigateToScreen(2),
-                      color: Colors.indigo,
-                    ),
-                    _buildQuickAction(
-                      context: context,
-                      title: 'Add Party',
-                      icon: Icons.person_add,
-                      onTap: () => _navigateToScreen(7),
-                      color: Colors.teal,
-                    ),
-                  ],
-                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: body),
+              ],
+            )
+          : body,
+      bottomNavigationBar: useRail
+          ? null
+          : NavigationBar(
+              selectedIndex: const {0: 0, 1: 1, 8: 2, 6: 3}.containsKey(_index) ? const {0: 0, 1: 1, 8: 2, 6: 3}[_index]! : 0,
+              onDestinationSelected: (i) {
+                const map = [0, 1, 8, 6];
+                if (i == 4) {
+                  _showMoreSheet();
+                } else {
+                  _go(map[i]);
+                }
+              },
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Inventory'),
+                NavigationDestination(icon: Icon(Icons.handyman_outlined), selectedIcon: Icon(Icons.handyman), label: 'Operations'),
+                NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Scan'),
+                NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
               ],
             ),
-          ),
-        );
-      },
     );
   }
 
-  Widget _buildMainContent() {
-    final screens = [
-      const SizedBox.shrink(), // Dashboard - handled above
-      InventoryDashboard(
-        inventoryService: widget.inventoryService,
-        locationService: widget.locationService,
+  void _showMoreSheet() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final entry in [
+              (2, 'Finance', Icons.account_balance),
+              (3, 'Logistics', Icons.local_shipping),
+              (4, 'AI Camera', Icons.videocam),
+              (5, 'Gatepass', Icons.badge),
+              (7, 'Parties', Icons.people),
+              (9, 'Alerts', Icons.notifications),
+              (-1, 'Settings / Backup', Icons.settings),
+            ])
+              ListTile(
+                leading: Icon(entry.$3),
+                title: Text(entry.$2),
+                trailing: entry.$1 == 9 && _unreadAlerts > 0 ? CircleAvatar(radius: 12, child: Text('$_unreadAlerts', style: const TextStyle(fontSize: 11))) : null,
+                onTap: () {
+                  Navigator.pop(context);
+                  if (entry.$1 == -1) {
+                    _openSettings();
+                  } else {
+                    _go(entry.$1);
+                  }
+                },
+              ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_index == 0) return _buildHome();
+    final screens = <Widget>[
+      const SizedBox.shrink(),
+      InventoryDashboard(inventoryService: widget.inventoryService, locationService: widget.locationService),
       FinanceDashboard(
         chartOfAccountsService: widget.chartOfAccountsService,
         financeService: widget.financeService,
@@ -758,10 +452,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         vehicleMaintenanceService: widget.vehicleMaintenanceService,
         logisticsAnalyticsService: widget.logisticsAnalyticsService,
       ),
-      CameraCountingScreen(
-        cameraService: widget.cameraService,
-        gatepassService: widget.gatepassService,
-      ),
+      CameraCountingScreen(cameraService: widget.cameraService, gatepassService: widget.gatepassService),
       GatepassScreen(
         gatepassTypeService: widget.gatepassTypeService,
         gatepassService: widget.gatepassService,
@@ -788,9 +479,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         pickingService: widget.pickingService,
         userId: widget.userId,
       ),
-      PartiesScreen(
-        financeService: widget.financeService,
-      ),
+      PartiesScreen(financeService: widget.financeService),
       OperationsScreen(
         receivingService: widget.receivingService,
         pickingService: widget.pickingService,
@@ -801,16 +490,142 @@ class _HomeDashboardState extends State<HomeDashboard> {
         slaService: widget.slaService,
         userId: widget.userId,
       ),
-      AlertsScreen(
-        auditService: widget.auditService,
-        onUnreadChanged: (n) {
-          if (mounted) setState(() => _unreadAlerts = n);
-        },
-      ),
+      AlertsScreen(auditService: widget.auditService, onUnreadChanged: (n) { if (mounted) setState(() => _unreadAlerts = n); }),
     ];
-
-    return screens[_currentIndex];
+    return screens[_index];
   }
+
+  Widget _buildHome() {
+    return FutureBuilder<DashboardStats>(
+      future: _statsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final stats = snapshot.data;
+        return RefreshIndicator(
+          onRefresh: () async {
+            setState(() { _statsFuture = _loadStats(); });
+            await _loadUnreadAlerts();
+          },
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _welcomeCard(),
+              const SizedBox(height: 16),
+              Text('Overview', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              if (stats == null)
+                const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Could not load stats. Pull to refresh.')))
+              else
+                LayoutBuilder(builder: (context, c) {
+                  final cols = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
+                  return GridView.count(
+                    crossAxisCount: cols,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.4,
+                    children: [
+                      _stat('Total Items', '${stats.totalInventoryItems}', Icons.inventory_2, Colors.blue, () => _go(1)),
+                      _stat('In Stock', '${stats.inStockItems}', Icons.check_circle, Colors.green, () => _go(1)),
+                      _stat('Expiring Soon', '${stats.expiringSoon}', Icons.warning_amber, Colors.orange, () => _go(1)),
+                      _stat('Full Locations', '${stats.fullLocations}/${stats.totalLocations}', Icons.storage, Colors.red, () => _go(1)),
+                      _stat('Gatepasses', '${stats.pendingGatepasses}', Icons.badge, Colors.purple, () => _go(5)),
+                      _stat('Invoices', '${stats.pendingInvoices}', Icons.receipt_long, Colors.indigo, () => _go(2)),
+                    ],
+                  );
+                }),
+              const SizedBox(height: 20),
+              Text('Quick actions', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _action('Scan', Icons.qr_code_scanner, Colors.blue, () => _go(6)),
+                  _action('Receive / Pick / Dispatch', Icons.handyman, Colors.teal, () => _go(8)),
+                  _action('Add Item', Icons.add_box, Colors.green, () => _go(1)),
+                  _action('Gatepass', Icons.badge, Colors.orange, () => _go(5)),
+                  _action('Finance / GST', Icons.account_balance, Colors.indigo, () => _go(2)),
+                  _action('Parties', Icons.people, Colors.brown, () => _go(7)),
+                  _action('Camera Count', Icons.videocam, Colors.purple, () => _go(4)),
+                  _action('Settings', Icons.settings, Colors.blueGrey, _openSettings),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _welcomeCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            CircleAvatar(radius: 24, child: Text(widget.username.isNotEmpty ? widget.username[0].toUpperCase() : 'U')),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Welcome, ${widget.username}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Role: ${widget.role} • Tap Settings for backup, GST/WhatsApp/Email config', style: const TextStyle(color: Colors.grey)),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(String title, String value, IconData icon, Color color, VoidCallback onTap) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 8),
+            Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 2),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _action(String label, IconData icon, Color color, VoidCallback onTap) {
+    return SizedBox(
+      width: 170,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(children: [
+              Icon(icon, color: color),
+              const SizedBox(width: 10),
+              Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTab {
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  const _NavTab(this.label, this.icon, this.selectedIcon);
 }
 
 class DashboardStats {
