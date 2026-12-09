@@ -139,10 +139,11 @@ jobs:
           ls -la $ANDROID_HOME/platforms/ 2>/dev/null || echo "No platforms dir"
       - name: Generate debug keystore
         run: |
-          mkdir -p android/keystore
+          mkdir -p android/keystore android/app/keystore
           keytool -genkeypair -v -keystore android/keystore/debug.keystore \
             -alias androiddebugkey -storepass android -keypass android \
             -keyalg RSA -dname "CN=Android Debug,O=Android,C=US" -validity 10000
+          cp android/keystore/debug.keystore android/app/keystore/debug.keystore
       - name: Build APK (release)
         run: |
           echo "=== Flutter version ==="
