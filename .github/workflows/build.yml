@@ -156,8 +156,8 @@ jobs:
       - name: Verify APK artifacts exist
         run: |
           echo "=== Checking APK files ==="
-          ls -la build/app/outputs/flutter-apk/release/
-          APK_COUNT=$(ls build/app/outputs/flutter-apk/release/*.apk 2>/dev/null | wc -l)
+          ls -la build/app/outputs/flutter-apk/
+          APK_COUNT=$(ls build/app/outputs/flutter-apk/*.apk 2>/dev/null | wc -l)
           echo "APK files count: $APK_COUNT"
           if [ "$APK_COUNT" -eq 0 ]; then
             echo "ERROR: No APK files found"
@@ -183,7 +183,7 @@ jobs:
         with:
           name: release-apks
           path: |
-            build/app/outputs/flutter-apk/release/*.apk
+            build/app/outputs/flutter-apk/*.apk
             build/app/outputs/bundle/release/*.aab
           retention-days: 30
           if-no-files-found: error
