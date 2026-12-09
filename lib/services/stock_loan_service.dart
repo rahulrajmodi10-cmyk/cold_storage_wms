@@ -264,7 +264,7 @@ class StockLoanService {
         });
       }
 
-      await txn.insert('loan_transactions', {
+      final disbursementTxnId = await txn.insert('loan_transactions', {
         'loan_id': loanId,
         'type': LoanTransaction.typeDisbursement,
         'amount': principalAmount,
@@ -278,6 +278,31 @@ class StockLoanService {
         'created_at': now,
         'updated_at': now,
       });
+      await _postJournal(
+        txn,
+        loan: StockLoan(
+          id: loanId,
+          loanNumber: loanNumber,
+          partyId: partyId,
+          principalAmount: principalAmount,
+          interestRatePercent: interestRatePercent,
+          tenureMonths: tenureMonths,
+          disbursementDate: disbursementDate.millisecondsSinceEpoch,
+          dueDate: dueDate.millisecondsSinceEpoch,
+          marginPercent: marginPercent,
+          collateralValue: assessedTotal,
+        ),
+        loanTxn: LoanTransaction(
+          id: disbursementTxnId,
+          loanId: loanId,
+          type: LoanTransaction.typeDisbursement,
+          amount: principalAmount,
+          principalComponent: principalAmount,
+          txnDate: disbursementDate.millisecondsSinceEpoch,
+          paymentMode: paymentMode,
+          createdBy: createdBy,
+        ),
+      );
 
       await auditService.logInTransaction(
         txn,
@@ -376,6 +401,12 @@ class StockLoanService {
       );
     }
 
+    // Split the interest portion between charge recovery (credits the
+    // receivable booked at charge time) and pure interest income, for
+    // the journal posting.
+    final chargeOutstanding = _chargeOutstandingAt(txns, asOfMs);
+    final chargeRecovered = interestPortion < chargeOutstanding ? interestPortion : chargeOutstanding;
+
     final created = await _insertTransaction(
       loanId: loanId,
       type: LoanTransaction.typeRepayment,
@@ -388,6 +419,7 @@ class StockLoanService {
       narration: narration,
       createdBy: createdBy,
       auditAction: 'loan_repayment',
+      chargeRecovered: chargeRecovered,
     );
 
     // Auto-close when fully settled at the repayment date.
@@ -436,6 +468,12 @@ class StockLoanService {
     if (loan == null) throw StateError('Loan not found');
     if (loan.isClosed) throw StateError('Loan is closed');
     if (amount <= 0) throw ArgumentError('waiver amount must be positive');
+    // Only the still-outstanding charge part was ever journalized
+    // (as receivable + income); waiving interest that was never booked
+    // needs no journal. Journalize reversing the charge part only.
+    final txns = await _transactions(loanId);
+    final outstanding = _chargeOutstandingAt(txns, date.millisecondsSinceEpoch);
+    final journalAmount = amount < outstanding ? amount : outstanding;
     await _insertTransaction(
       loanId: loanId,
       type: LoanTransaction.typeWaiver,
@@ -444,6 +482,7 @@ class StockLoanService {
       narration: narration ?? 'Waiver',
       createdBy: createdBy,
       auditAction: 'loan_waiver',
+      waiverJournalAmount: journalAmount,
     );
   }
 
@@ -459,6 +498,8 @@ class StockLoanService {
     String? narration,
     int? createdBy,
     required String auditAction,
+    double chargeRecovered = 0,
+    double waiverJournalAmount = 0,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     late LoanTransaction created;
@@ -492,6 +533,19 @@ class StockLoanService {
         createdAt: now,
         updatedAt: now,
       );
+      // Post the matching journal entry in the same transaction so
+      // the loan ledger and the trial balance can never diverge.
+      final loanRows = await txn.query('stock_loans', where: 'id = ?', whereArgs: [loanId]);
+      if (loanRows.isNotEmpty) {
+        await _postJournal(
+          txn,
+          loan: StockLoan.fromMap(loanRows.first),
+          loanTxn: created,
+          chargeRecovered: chargeRecovered,
+          waiverJournalAmount: waiverJournalAmount,
+        );
+      }
+
       await auditService.logInTransaction(
         txn,
         action: auditAction,
@@ -661,5 +715,198 @@ class StockLoanService {
       interest += principal * loan.interestRatePercent / 100 * days / 365;
     }
     return interest;
+  }
+  // -------------------------------------------------------------------------
+  // Journal posting (trial balance integration)
+  // -------------------------------------------------------------------------
+
+  static const String accountReceivableCode = 'LOAN-REC';
+  static const String accountInterestIncomeCode = 'LOAN-INT';
+  static const String accountChargesIncomeCode = 'LOAN-CHG';
+  static const String accountCashCode = 'LOAN-CASH';
+  static const String accountBankCode = 'LOAN-BANK';
+
+  /// Charge amount already recovered through past repayments up to
+  /// [asOfMs], walking repayments chronologically (each repayment's
+  /// interest portion first satisfies charges outstanding at its date).
+  double _chargeRecoveredAt(List<LoanTransaction> txns, int asOfMs) {
+    final repayments = txns
+        .where((t) => t.type == LoanTransaction.typeRepayment && t.txnDate <= asOfMs)
+        .toList()
+      ..sort((a, b) {
+        final byDate = a.txnDate.compareTo(b.txnDate);
+        return byDate != 0 ? byDate : (a.id ?? 0).compareTo(b.id ?? 0);
+      });
+    var recovered = 0.0;
+    for (final rep in repayments) {
+      final chargesCum = _chargesAt(txns, rep.txnDate);
+      var outstanding = chargesCum - recovered;
+      if (outstanding < 0) outstanding = 0;
+      recovered += rep.interestComponent < outstanding ? rep.interestComponent : outstanding;
+    }
+    return recovered;
+  }
+
+  double _chargeOutstandingAt(List<LoanTransaction> txns, int asOfMs) {
+    final outstanding = _chargesAt(txns, asOfMs) - _chargeRecoveredAt(txns, asOfMs);
+    return outstanding < 0 ? 0 : outstanding;
+  }
+
+  Future<int> _ensureAccount(Transaction txn, {required String code, required String name, required String type}) async {
+    final rows = await txn.query('chart_of_accounts', where: 'code = ?', whereArgs: [code]);
+    if (rows.isNotEmpty) {
+      final existingType = rows.first['type'] as String?;
+      if (existingType != type) {
+        throw StateError('Account $code already exists with type $existingType (expected $type); please fix the chart of accounts');
+      }
+      return (rows.first['id'] as num).toInt();
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return txn.insert('chart_of_accounts', {
+      'code': code,
+      'name': name,
+      'type': type,
+      'parent_id': null,
+      'is_active': 1,
+      'gst_applicable': 0,
+      'gst_rate': 0,
+      'opening_balance': 0,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
+  /// Existing cash/bank asset account if the user already has one,
+  /// otherwise a dedicated loan cash/bank account.
+  Future<int> _cashOrBankAccountId(Transaction txn, String? mode) async {
+    final isCash = (mode ?? '').toUpperCase() == 'CASH';
+    final rows = await txn.rawQuery(
+      "SELECT id FROM chart_of_accounts WHERE is_active = 1 AND type = 'ASSET' "
+      "AND (LOWER(name) LIKE ? OR code = ?) ORDER BY id ASC LIMIT 1",
+      [isCash ? '%cash%' : '%bank%', isCash ? '1001' : '1002'],
+    );
+    if (rows.isNotEmpty) return (rows.first['id'] as num).toInt();
+    return isCash
+        ? _ensureAccount(txn, code: accountCashCode, name: 'Cash in Hand (Loans)', type: 'ASSET')
+        : _ensureAccount(txn, code: accountBankCode, name: 'Bank Account (Loans)', type: 'ASSET');
+  }
+
+  /// Posts the balanced journal entry for a loan ledger transaction
+  /// inside the caller's transaction:
+  ///  DISBURSEMENT: Dr Loans Receivable / Cr Cash-Bank
+  ///  REPAYMENT:    Dr Cash-Bank / Cr Loans Receivable (principal +
+  ///                charge recovery) / Cr Interest Income (pure interest)
+  ///  CHARGE:       Dr Loans Receivable / Cr Loan Charges Income
+  ///  WAIVER:       Dr Loan Charges Income / Cr Loans Receivable
+  ///                (only the journalized charge part)
+  /// Interest income is recognised on receipt (cash basis); charges
+  /// are booked when levied. Entries are POSTED immediately so the
+  /// trial balance / P&L / balance sheet include them.
+  Future<void> _postJournal(
+    Transaction txn, {
+    required StockLoan loan,
+    required LoanTransaction loanTxn,
+    double chargeRecovered = 0,
+    double waiverJournalAmount = 0,
+  }) async {
+    final receivableId = await _ensureAccount(
+      txn,
+      code: accountReceivableCode,
+      name: 'Stock Loans Receivable',
+      type: 'ASSET',
+    );
+
+    final lines = <({int accountId, double debit, double credit})>[];
+    String narration;
+    switch (loanTxn.type) {
+      case LoanTransaction.typeDisbursement:
+        final bankId = await _cashOrBankAccountId(txn, loanTxn.paymentMode);
+        lines.add((accountId: receivableId, debit: loanTxn.amount, credit: 0));
+        lines.add((accountId: bankId, debit: 0, credit: loanTxn.amount));
+        narration = 'Loan ${loan.loanNumber} disbursed';
+        break;
+      case LoanTransaction.typeRepayment:
+        final bankId = await _cashOrBankAccountId(txn, loanTxn.paymentMode);
+        final interestId = await _ensureAccount(
+          txn,
+          code: accountInterestIncomeCode,
+          name: 'Interest Income (Stock Loans)',
+          type: 'REVENUE',
+        );
+        lines.add((accountId: bankId, debit: loanTxn.amount, credit: 0));
+        final receivableCredit = loanTxn.principalComponent + chargeRecovered;
+        if (receivableCredit > 0) {
+          lines.add((accountId: receivableId, debit: 0, credit: receivableCredit));
+        }
+        final interestCredit = loanTxn.interestComponent - chargeRecovered;
+        if (interestCredit > 0) {
+          lines.add((accountId: interestId, debit: 0, credit: interestCredit));
+        }
+        narration = 'Loan ${loan.loanNumber} repayment';
+        break;
+      case LoanTransaction.typeCharge:
+        final chargesId = await _ensureAccount(
+          txn,
+          code: accountChargesIncomeCode,
+          name: 'Loan Charges Income',
+          type: 'REVENUE',
+        );
+        lines.add((accountId: receivableId, debit: loanTxn.amount, credit: 0));
+        lines.add((accountId: chargesId, debit: 0, credit: loanTxn.amount));
+        narration = 'Loan ${loan.loanNumber} charge';
+        break;
+      case LoanTransaction.typeWaiver:
+        if (waiverJournalAmount <= 0) return; // nothing was journalized for this part
+        final chargesId = await _ensureAccount(
+          txn,
+          code: accountChargesIncomeCode,
+          name: 'Loan Charges Income',
+          type: 'REVENUE',
+        );
+        lines.add((accountId: chargesId, debit: waiverJournalAmount, credit: 0));
+        lines.add((accountId: receivableId, debit: 0, credit: waiverJournalAmount));
+        narration = 'Loan ${loan.loanNumber} charge waived';
+        break;
+      default:
+        return;
+    }
+
+    final totalDebit = lines.fold(0.0, (s, l) => s + l.debit);
+    final totalCredit = lines.fold(0.0, (s, l) => s + l.credit);
+    if ((totalDebit - totalCredit).abs() > 0.01) {
+      throw StateError('Journal for loan transaction ${loanTxn.id} is unbalanced: Dr $totalDebit vs Cr $totalCredit');
+    }
+
+    String partyLabel = 'Party #${loan.partyId}';
+    final partyRows = await txn.query('parties', where: 'id = ?', whereArgs: [loan.partyId]);
+    if (partyRows.isNotEmpty && partyRows.first['name'] != null) {
+      partyLabel = partyRows.first['name'] as String;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final entryId = await txn.insert('journal_entries', {
+      'entry_number': 'JE/STOCKLOAN/${loanTxn.id}',
+      'entry_date': loanTxn.txnDate,
+      'narration': '$narration - $partyLabel',
+      'reference_type': 'STOCK_LOAN',
+      'reference_id': loan.id,
+      'status': 'POSTED',
+      'posted_at': now,
+      'posted_by': loanTxn.createdBy,
+      'created_by': loanTxn.createdBy,
+      'created_at': now,
+      'updated_at': now,
+    });
+    for (final line in lines) {
+      await txn.insert('journal_entry_lines', {
+        'entry_id': entryId,
+        'account_id': line.accountId,
+        'debit': line.debit,
+        'credit': line.credit,
+        'narration': '$narration - $partyLabel',
+        'created_at': now,
+        'updated_at': now,
+      });
+    }
   }
 }
