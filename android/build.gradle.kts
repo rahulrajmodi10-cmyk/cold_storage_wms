@@ -16,9 +16,22 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 
-    val androidExt = project.extensions.findByName("android") as com.android.build.api.dsl.AndroidExtension
-    androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
-    androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") {
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+        }
+    }
 
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
         compilerOptions {
