@@ -53,45 +53,56 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Operations'),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabs: const [
-            Tab(text: 'Receiving'),
-            Tab(text: 'Picking'),
-            Tab(text: 'Dispatch'),
-            Tab(text: 'Monitoring'),
-          ],
+    return Column(
+      children: [
+        Material(
+          color: Colors.white,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelColor: const Color(0xFF0F766E),
+              indicatorColor: const Color(0xFF0F766E),
+              tabs: const [
+                Tab(icon: Icon(Icons.call_received), text: 'Receiving'),
+                Tab(icon: Icon(Icons.playlist_add_check), text: 'Picking'),
+                Tab(icon: Icon(Icons.local_shipping_outlined), text: 'Dispatch'),
+                Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'Monitoring'),
+              ],
+            ),
+          ),
         ),
-      ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _ReceivingTab(
-            receivingService: widget.receivingService,
-            locationService: widget.locationService,
-            userId: widget.userId,
+        const Divider(height: 1),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              _ReceivingTab(
+                receivingService: widget.receivingService,
+                locationService: widget.locationService,
+                userId: widget.userId,
+              ),
+              _PickingTab(
+                pickingService: widget.pickingService,
+                inventoryService: widget.inventoryService,
+                temperatureService: widget.temperatureService,
+                userId: widget.userId,
+              ),
+              _DispatchTab(
+                dispatchService: widget.dispatchService,
+                inventoryService: widget.inventoryService,
+                userId: widget.userId,
+              ),
+              _MonitoringTab(
+                temperatureService: widget.temperatureService,
+                slaService: widget.slaService,
+              ),
+            ],
           ),
-          _PickingTab(
-            pickingService: widget.pickingService,
-            inventoryService: widget.inventoryService,
-            temperatureService: widget.temperatureService,
-            userId: widget.userId,
-          ),
-          _DispatchTab(
-            dispatchService: widget.dispatchService,
-            inventoryService: widget.inventoryService,
-            userId: widget.userId,
-          ),
-          _MonitoringTab(
-            temperatureService: widget.temperatureService,
-            slaService: widget.slaService,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

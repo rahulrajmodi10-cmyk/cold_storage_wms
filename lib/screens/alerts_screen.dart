@@ -69,50 +69,37 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alerts'),
-        actions: [
-          IconButton(
-            tooltip: 'Mark all read',
-            icon: const Icon(Icons.done_all),
-            onPressed: () async {
-              await widget.auditService.acknowledgeAllAlerts();
-              if (!mounted) return;
-              setState(_loadAlerts);
-            },
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              const Expanded(child: Text('Alerts & notifications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              TextButton.icon(onPressed: () async { await widget.auditService.acknowledgeAllAlerts(); if (!mounted) return; setState(_loadAlerts); }, icon: const Icon(Icons.done_all, size: 18), label: const Text('Mark all read')),
+              IconButton(tooltip: 'Refresh', onPressed: () => setState(_loadAlerts), icon: const Icon(Icons.refresh)),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => setState(_loadAlerts),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
+        ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('Unread only'),
-                  selected: _unreadOnly,
-                  onSelected: (v) => setState(() => _unreadOnly = v),
-                ),
-                const SizedBox(width: 8),
-                DropdownButton<String>(
-                  value: _typeFilter,
-                  items: const [
-                    DropdownMenuItem(value: 'ALL', child: Text('All types')),
-                    DropdownMenuItem(value: 'TEMP', child: Text('Temperature')),
-                    DropdownMenuItem(value: 'EXPIRY', child: Text('Expiry')),
-                    DropdownMenuItem(value: 'SLA', child: Text('SLA')),
-                  ],
-                  onChanged: (v) => setState(() => _typeFilter = v ?? 'ALL'),
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilterChip(
+                label: const Text('Unread only'),
+                selected: _unreadOnly,
+                onSelected: (v) => setState(() => _unreadOnly = v),
+              ),
+              ChoiceChip(label: const Text('All'), selected: _typeFilter == 'ALL', onSelected: (_) => setState(() => _typeFilter = 'ALL')),
+              ChoiceChip(label: const Text('Temperature'), selected: _typeFilter == 'TEMP', onSelected: (_) => setState(() => _typeFilter = 'TEMP')),
+              ChoiceChip(label: const Text('Expiry'), selected: _typeFilter == 'EXPIRY', onSelected: (_) => setState(() => _typeFilter = 'EXPIRY')),
+              ChoiceChip(label: const Text('SLA'), selected: _typeFilter == 'SLA', onSelected: (_) => setState(() => _typeFilter = 'SLA')),
+            ],
           ),
+        ),
           const Divider(height: 1),
           Expanded(
             child: FutureBuilder<List<AuditAlert>>(
@@ -134,46 +121,55 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 }
 
                 return ListView.separated(
+                  padding: const EdgeInsets.all(16),
                   itemCount: alerts.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  separatorBuilder: (context, index) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final alert = alerts[index];
                     final isUnread = !alert.acknowledged;
                     final color = _severityColor(alert.severity, isUnread);
-                    return ListTile(
-                      leading: Icon(_iconFor(alert.action), color: color),
-                      title: Text(
-                        alert.action.replaceAll('_', ' ').toUpperCase(),
-                        style: TextStyle(
-                          fontWeight: isUnread ? FontWeight.bold : FontWeight.normal,
+                    return Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        leading: Container(
+                          width: 40, height: 40,
+                          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                          child: Icon(_iconFor(alert.action), color: color),
                         ),
+                        title: Text(
+                          alert.action.replaceAll('_', ' '),
+                          style: TextStyle(fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('${alert.detail}\nSeverity: ${alert.severity} • ${_formatTimestamp(alert.timestamp)}'),
+                        ),
+                        isThreeLine: true,
+                        trailing: isUnread
+                            ? TextButton(
+                                onPressed: () async {
+                                  await widget.auditService.markAlertAcknowledged(alert.id);
+                                  if (!mounted) return;
+                                  setState(_loadAlerts);
+                                },
+                                child: const Text('Acknowledge'),
+                              )
+                            : const Icon(Icons.check_circle, color: Color(0xFF94A3B8)),
+                        onTap: isUnread
+                            ? () async {
+                                await widget.auditService.markAlertAcknowledged(alert.id);
+                                if (!mounted) return;
+                                setState(_loadAlerts);
+                              }
+                            : null,
                       ),
-                      subtitle: Text('${alert.detail}\nSeverity: ${alert.severity}'),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(_formatTimestamp(alert.timestamp), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                          if (isUnread) const SizedBox(height: 4),
-                          if (isUnread) const Text('Tap to ack', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                        ],
-                      ),
-                      onTap: isUnread
-                          ? () async {
-                              await widget.auditService.markAlertAcknowledged(alert.id);
-                              if (!mounted) return;
-                              setState(_loadAlerts);
-                            }
-                          : null,
                     );
                   },
                 );
               },
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
