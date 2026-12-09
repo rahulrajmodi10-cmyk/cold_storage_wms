@@ -16,6 +16,7 @@ import '../services/dispatch_service.dart';
 import '../services/picking_service.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/inventory_item.dart';
+import 'dart:io';
 class BarcodeScannerScreen extends StatefulWidget {
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
@@ -306,6 +307,34 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
     _loadData();
   }
 
+  Future<void> _testWifiPrinter() async {
+    final printers = await widget.printerConfigService.getPrinterConfigs(activeOnly: false);
+    PrinterConfig? printer;
+    for (final p in printers) {
+      if (p.connectionType == 'NETWORK' && (p.ipAddress ?? '').isNotEmpty) { printer = p; break; }
+    }
+    printer ??= printers.isNotEmpty ? printers.first : null;
+    final ip = printer?.ipAddress;
+    final port = printer?.port ?? 9100;
+    if (ip == null || ip.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No Wi‑Fi printer configured. Add it in Settings.')));
+      return;
+    }
+    try {
+      final socket = await Socket.connect(ip, port, timeout: const Duration(seconds: 4));
+      socket.add([0x1B, 0x40]);
+      socket.add('Cold Storage WMS\nLabel/Receipt test\n\n'.codeUnits);
+      await socket.flush();
+      await socket.close();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Test print sent to $ip:$port')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Wi‑Fi print failed: $e')));
+    }
+  }
+
   Future<void> _createPrintJob() async {
     // Show dialog to select definition and entities
     showDialog(
@@ -497,6 +526,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
             children: [
               _buildActionButton('Generate Barcode', Icons.add, () {}),
               _buildActionButton('Print Labels', Icons.print, _createPrintJob),
+              _buildActionButton('Test Wi‑Fi Printer', Icons.wifi_tethering, _testWifiPrinter),
               _buildActionButton('View Definitions', Icons.list, () {}),
             ],
           ),

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../services/camera_ai_service.dart';
 import '../services/gatepass_service.dart';
 import '../models/camera_ai_models.dart';
+import '../utils/communication_helper.dart';
 
 class CameraCountingScreen extends StatefulWidget {
   final CameraAIService cameraService;
@@ -33,6 +34,47 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
   int? _referenceId;
   int? _expectedCount;
   int _currentCount = 0;
+
+  Future<void> _addWifiCameraDialog() async {
+    final ipC = TextEditingController();
+    final nameC = TextEditingController(text: 'WiFi Camera');
+    final rtspC = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c)=>AlertDialog(
+      title: const Text('Add Wi‑Fi / IP camera'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Name')),
+        TextField(controller: ipC, decoration: const InputDecoration(labelText: 'Camera IP / host')),
+        TextField(controller: rtspC, decoration: const InputDecoration(labelText: 'RTSP URL (optional)')),
+        const SizedBox(height: 8),
+        const Text('Tip: for RTSP use rtsp://ip:554/stream. HTTP snapshot URLs also work.', style: TextStyle(fontSize: 12)),
+      ]),
+      actions: [TextButton(onPressed: ()=>Navigator.pop(c,false), child: const Text('Cancel')), ElevatedButton(onPressed: ()=>Navigator.pop(c,true), child: const Text('Save'))],
+    ));
+    if (ok != true) return;
+    final ip = ipC.text.trim();
+    final rtsp = rtspC.text.trim().isNotEmpty ? rtspC.text.trim() : (ip.isNotEmpty ? 'rtsp://$ip:554/stream1' : null);
+    final cam = CameraDevice(
+      name: nameC.text.trim().isEmpty ? 'WiFi Camera' : nameC.text.trim(),
+      code: 'CAM-${DateTime.now().millisecondsSinceEpoch}',
+      deviceType: 'FIXED',
+      ipAddress: ip.isEmpty ? null : ip,
+      port: 554,
+      rtspUrl: rtsp,
+      isActive: 1,
+    );
+    await widget.cameraService.createCamera(cam);
+    await _loadCameras();
+  }
+
+  Future<void> _openCameraStream() async {
+    final cam = _selectedCamera;
+    final url = cam?.rtspUrl ?? (cam?.ipAddress != null ? 'http://${cam!.ipAddress}' : null);
+    if (url == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No camera IP/RTSP configured.')));
+      return;
+    }
+    await CommunicationHelper.openUrl(url);
+  }
 
   @override
   void initState() {
@@ -162,7 +204,9 @@ class _CameraCountingScreenState extends State<CameraCountingScreen> {
       appBar: AppBar(
         title: const Text('AI Camera Counting'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadSessions),
+          IconButton(tooltip: 'Add Wi‑Fi camera', icon: const Icon(Icons.add_a_photo_outlined), onPressed: _addWifiCameraDialog),
+          IconButton(tooltip: 'Open stream/URL', icon: const Icon(Icons.wifi), onPressed: _openCameraStream),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () { _loadCameras(); _loadSessions(); }),
         ],
       ),
       body: _loading

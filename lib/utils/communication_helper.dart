@@ -1,11 +1,12 @@
 // lib/utils/communication_helper.dart
 
+import 'dart:io';
+
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:http/http.dart' as http;
 
 class CommunicationHelper {
   static Future<bool> openWhatsApp({required String phone, String message = ''}) async {
@@ -34,6 +35,12 @@ class CommunicationHelper {
 
   static Future<void> shareText(String text, {String? subject}) async {
     await Share.share(text, subject: subject);
+  }
+
+  static Future<void> openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   /// Sends email via configured SMTP if present; otherwise falls back to mailto compose.
@@ -73,14 +80,13 @@ class CommunicationHelper {
     final normalized = _normalizePhone(phone);
     if (endpoint.isNotEmpty) {
       try {
-        final resp = await http.post(
-          Uri.parse(endpoint),
-          headers: {
-            'Content-Type': 'application/json',
-            if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-          },
-          body: '{"to":"$normalized","message":${_jsonString(message)}}',
-        );
+        final client = HttpClient();
+        final req = await client.postUrl(Uri.parse(endpoint));
+        req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+        if (token.isNotEmpty) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+        req.write('{"to":"$normalized","message":${_jsonString(message)}}');
+        final resp = await req.close();
+        client.close(force: true);
         if (resp.statusCode >= 200 && resp.statusCode < 300) return true;
       } catch (_) {
         // fall back to deep link
