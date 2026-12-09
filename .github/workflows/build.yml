@@ -80,16 +80,7 @@ jobs:
       - name: Get dependencies
         run: flutter pub get --verbose
       - name: Patch pub-cache plugins for AGP 9 (remove kotlin-android plugin)
-        run: |
-          PUB="$HOME/.pub-cache/hosted/pub.dev"
-          if [ -d "$PUB" ]; then
-            find "$PUB" \( -name build.gradle -o -name build.gradle.kts \) -path '*/android/*' | while read -r f; do
-              if grep -qE "kotlin-android|org.jetbrains.kotlin.android" "$f"; then
-                sed -i.bak -E "/apply[[:space:]]+plugin:[[:space:]]*['\"]kotlin-android['\"]/d; /apply[[:space:]]+plugin:[[:space:]]*['\"]org.jetbrains.kotlin.android['\"]/d; /id[[:space:]]*\\(?['\"]org.jetbrains.kotlin.android['\"]\\)?/d; /alias\\(libs.plugins.kotlin.android\\)/d" "$f"
-                echo "patched: $f"
-              fi
-            done
-          fi
+        run: python3 tool/patch_pub_plugins_agp9.py
       - name: Verify Android SDK
         run: |
           echo "ANDROID_HOME: $ANDROID_HOME"
