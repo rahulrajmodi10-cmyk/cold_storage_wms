@@ -12,6 +12,7 @@ import '../services/label_print_service.dart';
 import '../services/printer_config_service.dart';
 import '../services/inventory_service.dart';
 import '../services/gatepass_service.dart';
+import '../services/dispatch_service.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/inventory_item.dart';
 class BarcodeScannerScreen extends StatefulWidget {
@@ -24,6 +25,8 @@ class BarcodeScannerScreen extends StatefulWidget {
   final PrinterConfigService printerConfigService;
   final InventoryService? inventoryService;
   final GatepassService? gatepassService;
+  final DispatchService? dispatchService;
+  final int userId;
 
   const BarcodeScannerScreen({
     super.key,
@@ -36,6 +39,8 @@ class BarcodeScannerScreen extends StatefulWidget {
     required this.printerConfigService,
     this.inventoryService,
     this.gatepassService,
+    this.dispatchService,
+    this.userId = 1,
   });
 
   @override
@@ -92,6 +97,25 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
     });
   }
 
+
+  Future<void> _quickGatepassAction(String action) async {
+    final gp = _lastGatepass;
+    if (gp?.id == null || widget.gatepassService == null) return;
+    try {
+      if (action == 'activate') {
+        await widget.gatepassService!.activateGatepass(gp!.id!, widget.userId);
+      } else if (action == 'complete') {
+        await widget.gatepassService!.completeGatepass(gp!.id!, widget.userId, notes: 'Completed via barcode scan');
+      }
+      final refreshed = await widget.gatepassService!.getGatepass(gp!.id!);
+      if (!mounted) return;
+      setState(() => _lastGatepass = refreshed ?? gp);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gatepass ${gp.gatepassNumber} updated')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+    }
+  }
   Future<void> _simulateScan(String value) async {
     // In real app, this would use mobile_scanner or similar package
     final barcode = await widget.barcodeService.getBarcodeByValue(value);
@@ -367,6 +391,33 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
                       _buildDetailRow('Status', _lastGatepass!.status),
                       _buildDetailRow('Vehicle', _lastGatepass!.vehicleNumber ?? 'N/A'),
                       _buildDetailRow('Driver', _lastGatepass!.driverName ?? 'N/A'),
+                    ],
+                    if (_lastItem != null || _lastGatepass != null) ...[
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        if (_lastGatepass != null && widget.gatepassService != null && _lastGatepass!.status == 'APPROVED')
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.login),
+                            label: const Text('Mark Entry'),
+                            onPressed: () => _quickGatepassAction('activate'),
+                          ),
+                        if (_lastGatepass != null && widget.gatepassService != null && (_lastGatepass!.status == 'ACTIVE' || _lastGatepass!.status == 'APPROVED'))
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Complete/Exit'),
+                            onPressed: () => _quickGatepassAction('complete'),
+                          ),
+                        if (_lastItem != null)
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.inventory_2),
+                            label: const Text('Use in Operations'),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Item ${_lastItem!.sku} (ID ${_lastItem!.id}) ready - open Operations tab to receive/pick/dispatch.')),
+                              );
+                            },
+                          ),
+                      ]),
                     ],
                   ],
                 ),

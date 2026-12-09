@@ -767,6 +767,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
         printerConfigService: widget.printerConfigService,
         inventoryService: widget.inventoryService,
         gatepassService: widget.gatepassService,
+        dispatchService: widget.dispatchService,
+        userId: widget.userId,
       ),
       PartiesScreen(
         financeService: widget.financeService,
