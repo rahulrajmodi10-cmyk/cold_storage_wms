@@ -74,6 +74,57 @@ class ColdStorageWMS extends StatelessWidget {
       title: 'Cold Storage WMS',
       debugShowCheckedModeBanner: false,
       theme: base.copyWith(
+        // Mobile-first typography scale: one consistent size/weight ramp
+        // for every screen (titles 20/16/14, body 14-16, labels 11-13).
+        textTheme: const TextTheme(
+          displaySmall: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+          headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+          titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+          titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+          titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+          bodyLarge: TextStyle(fontSize: 16, height: 1.45, color: Color(0xFF1E293B)),
+          bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF1E293B)),
+          bodySmall: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF475569)),
+          labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+          labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: Color(0xFF64748B)),
+        ),
+        listTileTheme: const ListTileThemeData(
+          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          horizontalTitleGap: 12,
+          minVerticalPadding: 6,
+          titleTextStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+          subtitleTextStyle: TextStyle(fontSize: 13, height: 1.35, color: Color(0xFF64748B)),
+        ),
+        dialogTheme: DialogThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+          contentTextStyle: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF334155)),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: Colors.white,
+          modalBackgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          contentTextStyle: const TextStyle(fontSize: 14, color: Colors.white),
+          insetPadding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        ),
+        popupMenuTheme: PopupMenuThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+        ),
+        tabBarTheme: const TabBarThemeData(
+          labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          dividerColor: Colors.transparent,
+        ),
+        floatingActionButtonTheme: FloatingActionButtonThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
         appBarTheme: const AppBarTheme(
           centerTitle: false,
           elevation: 0,
@@ -85,6 +136,7 @@ class ColdStorageWMS extends StatelessWidget {
         ),
         cardTheme: CardThemeData(
           elevation: 0,
+          clipBehavior: Clip.antiAlias,
           color: Colors.white,
           surfaceTintColor: Colors.white,
           margin: EdgeInsets.zero,
@@ -92,6 +144,9 @@ class ColdStorageWMS extends StatelessWidget {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+          hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+          errorStyle: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
           fillColor: const Color(0xFFF8FAFC),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD7DFEA))),
@@ -103,6 +158,7 @@ class ColdStorageWMS extends StatelessWidget {
             elevation: 0,
             backgroundColor: seed,
             foregroundColor: Colors.white,
+            minimumSize: const Size(64, 48),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             textStyle: const TextStyle(fontWeight: FontWeight.w600),
@@ -110,6 +166,7 @@ class ColdStorageWMS extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
+            minimumSize: const Size(64, 48),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             textStyle: const TextStyle(fontWeight: FontWeight.w600),
@@ -117,6 +174,7 @@ class ColdStorageWMS extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
+            minimumSize: const Size(64, 44),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             side: const BorderSide(color: Color(0xFFD7DFEA)),
@@ -141,7 +199,7 @@ class ColdStorageWMS extends StatelessWidget {
               )),
           iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(color: states.contains(WidgetState.selected) ? seed : const Color(0xFF64748B))),
         ),
-        chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), side: const BorderSide(color: Color(0xFFE6EAF2))),
+        chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), side: const BorderSide(color: Color(0xFFE6EAF2)), labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
         dividerTheme: const DividerThemeData(color: Color(0xFFE6EAF2), thickness: 1),
       ),
       home: dbInitSuccess ? const AuthGate() : DatabaseErrorScreen(errorMessage: dbInitError),

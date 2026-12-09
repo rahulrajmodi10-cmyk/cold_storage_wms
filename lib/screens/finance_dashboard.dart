@@ -157,40 +157,42 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
               ).then((_) => _loadData());
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.people),
-            tooltip: 'Parties',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => PartiesScreen(financeService: widget.financeService),
-                ),
-              );
+          PopupMenuButton<String>(
+            tooltip: 'More finance actions',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'parties':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => PartiesScreen(financeService: widget.financeService),
+                    ),
+                  );
+                  break;
+                case 'gst':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => GstReturnsScreen(
+                        gstReturnService: widget.gstReturnService,
+                        financeService: widget.financeService,
+                      ),
+                    ),
+                  );
+                  break;
+                case 'print':
+                  _bluetoothPrintInvoice();
+                  break;
+                case 'export':
+                  _exportSummary();
+                  break;
+              }
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.receipt_long),
-            tooltip: 'GST Returns',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => GstReturnsScreen(
-                    gstReturnService: widget.gstReturnService,
-                    financeService: widget.financeService,
-                  ),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.print),
-            tooltip: 'Bluetooth POS print (invoice)',
-            onPressed: _bluetoothPrintInvoice,
-          ),
-          IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: 'Export finance summary',
-            onPressed: _exportSummary,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'parties', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.people), title: Text('Parties'))),
+              PopupMenuItem(value: 'gst', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.receipt_long), title: Text('GST Returns'))),
+              PopupMenuItem(value: 'print', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.print), title: Text('Bluetooth POS print'))),
+              PopupMenuItem(value: 'export', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.download), title: Text('Export finance summary'))),
+            ],
           ),
           IconButton(
             icon: const Icon(Icons.refresh),

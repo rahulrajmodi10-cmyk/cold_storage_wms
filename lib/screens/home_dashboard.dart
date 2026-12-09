@@ -344,7 +344,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12, left: 4),
-            child: Center(child: Text(widget.username, style: const TextStyle(fontSize: 13))),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
+              child: Text(widget.username, style: const TextStyle(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ],
       ),

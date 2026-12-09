@@ -109,14 +109,19 @@ class _GatepassScreenState extends State<GatepassScreen> with SingleTickerProvid
               const PopupMenuItem(value: 'COMPLETED', child: Text('Completed')),
               const PopupMenuItem(value: 'CANCELLED', child: Text('Cancelled')),
             ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  const Icon(Icons.filter_list),
-                  const SizedBox(width: 8),
-                  Text(_filterStatus),
-                ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.filter_list),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(_filterStatus, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
