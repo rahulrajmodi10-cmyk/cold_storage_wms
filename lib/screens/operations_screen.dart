@@ -170,7 +170,7 @@ class _ReceivingTabState extends State<_ReceivingTab> {
       child: Form(
         key: _formKey,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Receive goods into inventory', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Receive goods into inventory', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           if (_message != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_message!, style: TextStyle(color: _message!.startsWith('Error') ? Colors.red : Colors.green))),
           Wrap(spacing: 12, runSpacing: 12, children: [
@@ -253,7 +253,7 @@ class _PickingTabState extends State<_PickingTab> {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Create pick request', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const Text('Create pick request', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         if (_message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_message!, style: TextStyle(color: _message!.startsWith('Error') ? Colors.red : Colors.green))),
         Row(children: [
           Expanded(child: TextField(controller: _itemId, decoration: const InputDecoration(labelText: 'Item ID'), keyboardType: TextInputType.number)),
@@ -263,7 +263,7 @@ class _PickingTabState extends State<_PickingTab> {
           ElevatedButton(onPressed: _busy ? null : _create, child: const Text('Create')),
         ]),
         const SizedBox(height: 16),
-        const Text('Pending picks', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const Text('Pending picks', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Expanded(
           child: FutureBuilder<List<TransferRecord>>(
@@ -354,7 +354,7 @@ class _DispatchTabState extends State<_DispatchTab> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Create dispatch gatepass', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const Text('Create dispatch gatepass', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         if (_message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_message!, style: TextStyle(color: _message!.startsWith('Error') ? Colors.red : Colors.green))),
         Wrap(spacing: 12, runSpacing: 12, children: [
           _field(_itemId, 'Item ID', number: true),
@@ -366,7 +366,7 @@ class _DispatchTabState extends State<_DispatchTab> {
         const SizedBox(height: 12),
         ElevatedButton(onPressed: _busy ? null : _createGatepass, child: const Text('Create Gatepass')),
         const Divider(height: 32),
-        const Text('Complete dispatch', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const Text('Complete dispatch', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: TextField(controller: _gatepassId, decoration: const InputDecoration(labelText: 'Gatepass ID'), keyboardType: TextInputType.number)),
@@ -422,7 +422,7 @@ class _MonitoringTabState extends State<_MonitoringTab> {
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Text('Temperature logs (recent)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          const Expanded(child: Text('Temperature logs (recent)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold))),
           TextButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
           const SizedBox(width: 8),
           ElevatedButton(onPressed: _running ? null : _runSla, child: Text(_running ? 'Running...' : 'Run SLA Checks')),

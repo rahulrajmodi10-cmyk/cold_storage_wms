@@ -75,7 +75,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Row(
             children: [
-              const Expanded(child: Text('Alerts & notifications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              const Expanded(child: Text('Alerts & notifications', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
               TextButton.icon(onPressed: () async { await widget.auditService.acknowledgeAllAlerts(); if (!mounted) return; setState(_loadAlerts); }, icon: const Icon(Icons.done_all, size: 18), label: const Text('Mark all read')),
               IconButton(tooltip: 'Refresh', onPressed: () => setState(_loadAlerts), icon: const Icon(Icons.refresh)),
             ],
