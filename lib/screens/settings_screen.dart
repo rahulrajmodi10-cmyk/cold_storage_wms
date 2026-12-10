@@ -11,6 +11,8 @@ import '../utils/communication_helper.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/camera_ai_models.dart';
 import '../services/printer_config_service.dart';
+import '../services/sync_service.dart';
+import '../service_locator.dart';
 import '../services/camera_ai_service.dart';
 import '../services/bluetooth_print_service.dart';
 import '../utils/bluetooth_printer_dialog.dart';
@@ -44,6 +46,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _cameraRtsp = TextEditingController();
   final _sensorEndpoint = TextEditingController();
   final _sensorName = TextEditingController(text: 'WiFi Sensor 1');
+  final _syncUrlC = TextEditingController();
+  final _syncDeviceC = TextEditingController();
+  final _syncUserC = TextEditingController();
+  final _syncPassC = TextEditingController();
+  bool _syncAuto = true;
+  bool _syncBusy = false;
+  String _syncStatus = 'Not configured';
+  int _syncPending = 0;
   String _printerConn = 'NETWORK';
   bool _notifyTemp = true;
   bool _notifyExpiry = true;
@@ -78,10 +88,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _cameraRtsp.text = p.getString('camera_rtsp') ?? '';
     _sensorEndpoint.text = p.getString('sensor_endpoint') ?? '';
     _sensorName.text = p.getString('sensor_name') ?? 'WiFi Sensor 1';
+    _syncUrlC.text = p.getString('sync_server_url') ?? '';
+    _syncDeviceC.text = p.getString('sync_device_name') ?? '';
+    _syncAuto = p.getBool('sync_auto') ?? true;
     _notifyTemp = p.getBool('notify_temp') ?? true;
     _notifyExpiry = p.getBool('notify_expiry') ?? true;
     _notifySla = p.getBool('notify_sla') ?? true;
+    try {
+      final sync = _resolveSyncService();
+      _syncPending = await sync.pendingCount();
+      final last = await sync.lastSyncAt();
+      _syncStatus = await sync.isConfigured
+          ? 'Configured${last != null ? ' • last sync ${_fmtSyncTime(last)}' : ' • never synced'}'
+          : 'Not configured';
+    } catch (_) {}
     if (mounted) setState(() => _loading = false);
+  }
+
+  SyncService _resolveSyncService() =>
+      getIt.isRegistered<SyncService>() ? getIt<SyncService>() : SyncService(widget.db);
+
+  String _fmtSyncTime(DateTime t) =>
+      '${t.day}/${t.month}/${t.year} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _syncLogin() async {
+    setState(() => _syncBusy = true);
+    try {
+      await _resolveSyncService().login(
+        serverUrl: _syncUrlC.text.trim(),
+        username: _syncUserC.text.trim(),
+        password: _syncPassC.text,
+        deviceName: _syncDeviceC.text.trim().isEmpty ? null : _syncDeviceC.text.trim(),
+      );
+      await _resolveSyncService().startAutoSync();
+      if (!mounted) return;
+      setState(() { _syncStatus = 'Logged in to sync server'; _msg = 'Device logged in. Tap Sync now.'; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _msg = 'Sync login failed: $e');
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
+    }
+  }
+
+  Future<void> _syncNow() async {
+    setState(() => _syncBusy = true);
+    try {
+      final result = await _resolveSyncService().syncNow(longPoll: true);
+      if (!mounted) return;
+      setState(() {
+        _syncPending = result.pending;
+        _msg = result.skipped
+            ? 'Sync skipped: ${result.reason}'
+            : result.ok
+                ? 'Synced: pushed ${result.pushed}, pulled ${result.pulled}, pending ${result.pending}'
+                : 'Offline: ${result.pending} change(s) queued (${result.reason})';
+      });
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -266,6 +331,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _syncUrlC.dispose();
+    _syncDeviceC.dispose();
+    _syncUserC.dispose();
+    _syncPassC.dispose();
     for (final c in [_smtpHost,_smtpUser,_smtpPass,_smtpFrom,_waEndpoint,_waToken,_minTemp,_maxTemp,_printerName,_printerType,_printerIp,_printerPort,_printerBt,_cameraIp,_cameraPort,_cameraRtsp,_sensorEndpoint,_sensorName]) { c.dispose(); }
     super.dispose();
   }
@@ -282,7 +351,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!)),
           Text('Role: ${widget.role} ${canAdmin ? "(admin controls enabled)" : "(limited)"}', style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          const Text('Temperature thresholds (°C)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Temperature thresholds (°C)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           Row(children: [
             Expanded(child: TextField(controller: _minTemp, decoration: const InputDecoration(labelText: 'Min temp'), keyboardType: TextInputType.number)),
             const SizedBox(width: 12),
@@ -292,12 +361,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SwitchListTile(title: const Text('Notify on expiry/SLA risk'), value: _notifyExpiry, onChanged: (v)=>setState(()=>_notifyExpiry=v)),
           SwitchListTile(title: const Text('Notify on SLA breaches'), value: _notifySla, onChanged: (v)=>setState(()=>_notifySla=v)),
           const Divider(),
-          const Text('WhatsApp Business API (optional automation)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('WhatsApp Business API (optional automation)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           TextField(controller: _waEndpoint, decoration: const InputDecoration(labelText: 'API endpoint (e.g. https://graph.facebook.com/...)')),
           const SizedBox(height: 8),
           TextField(controller: _waToken, decoration: const InputDecoration(labelText: 'API token / key'), obscureText: true),
           const Divider(),
-          const Text('Wireless printer (Bluetooth / Wi‑Fi)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Wireless printer (Bluetooth / Wi‑Fi)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextField(controller: _printerName, decoration: const InputDecoration(labelText: 'Printer name')),
           const SizedBox(height: 8),
@@ -326,7 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             OutlinedButton.icon(onPressed: _testBluetoothPrinter, icon: const Icon(Icons.bluetooth), label: const Text('Test Bluetooth print')),
           ]),
           const Divider(),
-          const Text('Wi‑Fi camera (RTSP / IP)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Wi‑Fi camera (RTSP / IP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextField(controller: _cameraIp, decoration: const InputDecoration(labelText: 'Camera IP / host')),
           const SizedBox(height: 8),
@@ -339,7 +408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             OutlinedButton.icon(onPressed: _testCameraConnection, icon: const Icon(Icons.wifi), label: const Text('Test connection')),
           ]),
           const Divider(),
-          const Text('Wi‑Fi sensors (HTTP endpoint)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Wi‑Fi sensors (HTTP endpoint)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextField(controller: _sensorName, decoration: const InputDecoration(labelText: 'Sensor name')),
           const SizedBox(height: 8),
@@ -349,7 +418,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             OutlinedButton.icon(onPressed: _testSensorEndpoint, icon: const Icon(Icons.sensors), label: const Text('Test sensor')),
           ]),
           const Divider(),
-          const Text('SMTP email (optional real delivery)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('SMTP email (optional real delivery)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           TextField(controller: _smtpHost, decoration: const InputDecoration(labelText: 'SMTP host (e.g. smtp.gmail.com:587)')),
           TextField(controller: _smtpUser, decoration: const InputDecoration(labelText: 'SMTP username')),
           TextField(controller: _smtpPass, decoration: const InputDecoration(labelText: 'SMTP password / app password'), obscureText: true),
@@ -358,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           const Text('Note: without API config, WhatsApp uses the device deep-link (wa.me) which is already enabled.', style: TextStyle(fontSize: 12)),
           const Divider(),
-          const Text('SMTP / Email (optional automation)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('SMTP / Email (optional automation)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           TextField(controller: _smtpHost, decoration: const InputDecoration(labelText: 'SMTP host')),
           TextField(controller: _smtpUser, decoration: const InputDecoration(labelText: 'SMTP username')),
           TextField(controller: _smtpPass, decoration: const InputDecoration(labelText: 'SMTP password'), obscureText: true),
@@ -367,8 +436,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Text('Note: without SMTP config, Email uses the device mail app (mailto) which is already enabled.', style: TextStyle(fontSize: 12)),
           const SizedBox(height: 12),
           ElevatedButton.icon(onPressed: canAdmin ? _save : null, icon: const Icon(Icons.save), label: const Text('Save settings')),
+                    const Divider(),
+          const Text('Multi-device sync (online + offline)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          const Text('Works fully offline: entries queue on this device and sync automatically when internet/LAN is reachable. Log in the same server URL on every device for realtime shared data.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 8),
+          TextField(controller: _syncUrlC, decoration: const InputDecoration(labelText: 'Sync server URL (e.g. http://192.168.1.10:8080)')),
+          const SizedBox(height: 8),
+          TextField(controller: _syncDeviceC, decoration: const InputDecoration(labelText: 'Device name (this device)')),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _syncUserC, decoration: const InputDecoration(labelText: 'Server username'))),
+            const SizedBox(width: 12),
+            Expanded(child: TextField(controller: _syncPassC, decoration: const InputDecoration(labelText: 'Server password'), obscureText: true)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: _syncBusy ? null : _syncLogin, icon: const Icon(Icons.login), label: const Text('Login to server')),
+            ElevatedButton.icon(onPressed: _syncBusy ? null : _syncNow, icon: const Icon(Icons.cloud_sync_outlined), label: Text(_syncBusy ? 'Syncing…' : 'Sync now')),
+          ]),
+          SwitchListTile(title: const Text('Auto-sync (every ~20 seconds when online)'), value: _syncAuto, onChanged: (v) async { setState(() => _syncAuto = v); await _resolveSyncService().setAutoSync(v); }),
+          Text('Status: $_syncStatus • Pending changes: $_syncPending', style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const Divider(),
-          const Text('Backup / Restore', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('Backup / Restore', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             ElevatedButton.icon(onPressed: _backup, icon: const Icon(Icons.backup), label: const Text('Backup DB (share)')),

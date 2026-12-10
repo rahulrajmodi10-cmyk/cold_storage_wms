@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../service_locator.dart';
 import '../services/inventory_service.dart';
 import '../services/location_service.dart';
+import '../services/sync_service.dart';
+import 'dart:async';
 import '../services/temperature_service.dart';
 import '../services/finance_service.dart';
 import '../services/logistics_service.dart';
@@ -233,6 +235,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
   int _index = 0;
   late Future<DashboardStats> _statsFuture;
   int _unreadAlerts = 0;
+  SyncService? _syncService;
+  StreamSubscription<SyncStatus>? _syncSub;
+  int _syncPending = 0;
 
   static const _tabs = <_NavTab>[
     _NavTab('Home', Icons.home_outlined, Icons.home),
@@ -252,6 +257,53 @@ class _HomeDashboardState extends State<HomeDashboard> {
     super.initState();
     _statsFuture = _loadStats();
     _loadUnreadAlerts();
+    _initSyncListener();
+  }
+
+  void _initSyncListener() {
+    try {
+      if (!getIt.isRegistered<SyncService>()) return;
+      _syncService = getIt<SyncService>();
+      _syncSub = _syncService!.statusStream.listen((st) {
+        if (!mounted) return;
+        setState(() => _syncPending = st.pending);
+        if (st.pulled > 0) {
+          setState(() => _statsFuture = _loadStats());
+          _loadUnreadAlerts();
+        }
+      });
+      _syncService!.pendingCount().then((n) {
+        if (mounted) setState(() => _syncPending = n);
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _syncSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _manualSync() async {
+    final service = _syncService;
+    if (service == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sync is not available right now.')));
+      return;
+    }
+    final result = await service.syncNow(longPoll: true);
+    if (!mounted) return;
+    setState(() => _syncPending = result.pending);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(result.skipped
+          ? 'Sync skipped: ${result.reason}'
+          : result.ok
+              ? 'Synced — pushed ${result.pushed}, pulled ${result.pulled}'
+              : 'Offline: ${result.pending} change(s) queued')),
+    );
+    if (result.pulled > 0) {
+      setState(() => _statsFuture = _loadStats());
+      _loadUnreadAlerts();
+    }
   }
 
   Future<DashboardStats> _loadStats() async {
@@ -324,6 +376,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
         titleSpacing: 16,
         title: Text(_index == 0 ? 'Cold Storage WMS' : _tabs[_index].label),
         actions: [
+          IconButton(
+            tooltip: 'Sync now',
+            onPressed: _manualSync,
+            icon: Badge(
+              isLabelVisible: _syncPending > 0,
+              label: Text(_syncPending > 99 ? '99+' : '$_syncPending'),
+              child: const Icon(Icons.cloud_sync_outlined),
+            ),
+          ),
           IconButton(
             tooltip: 'Alerts',
             onPressed: () => _go(9),

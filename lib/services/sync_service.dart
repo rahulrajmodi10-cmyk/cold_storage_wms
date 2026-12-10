@@ -1,0 +1,461 @@
+// lib/services/sync_service.dart
+//
+// Offline-first multi-device sync client.
+//
+// The local SQLite database is always the working copy (full offline
+// operation). DB triggers (Migration 009) record every change into
+// `sync_outbox`; this service pushes queued changes to the sync
+// server (see server/) and long-polls for other devices' changes,
+// applying them last-write-wins by each row's `updated_at`. Remote
+// applies run under the sync_guard flag so they never re-enter the
+// outbox. Multiple devices can be logged in at once — each device
+// gets its own token from the server login endpoint.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+
+class SyncStatus {
+  final bool online;
+  final bool syncing;
+  final int pending;
+  final int pulled;
+  final DateTime? lastSyncAt;
+  final String? message;
+
+  const SyncStatus({
+    this.online = false,
+    this.syncing = false,
+    this.pending = 0,
+    this.pulled = 0,
+    this.lastSyncAt,
+    this.message,
+  });
+}
+
+class SyncResult {
+  final bool ok;
+  final bool skipped;
+  final String? reason;
+  final int pushed;
+  final int pulled;
+  final int pending;
+
+  const SyncResult({
+    this.ok = false,
+    this.skipped = false,
+    this.reason,
+    this.pushed = 0,
+    this.pulled = 0,
+    this.pending = 0,
+  });
+}
+
+class SyncService {
+  final Database db;
+  final http.Client _http;
+  final bool allowInMemory;
+
+  SyncService(this.db, {http.Client? httpClient, this.allowInMemory = false})
+      : _http = httpClient ?? http.Client();
+
+  static const String keyServerUrl = 'sync_server_url';
+  static const String keyToken = 'sync_token';
+  static const String keyDeviceId = 'sync_device_id';
+  static const String keyDeviceName = 'sync_device_name';
+  static const String keyCursor = 'sync_cursor';
+  static const String keyLastSync = 'sync_last_at';
+  static const String keyAutoSync = 'sync_auto';
+
+  /// Tables never synced (mirrors Migration 009 exclusions).
+  static const Set<String> excludedTables = {'sync_outbox', 'sync_guard', 'otps', 'settings', 'sqlite_sequence'};
+
+  final StreamController<SyncStatus> _statusCtrl = StreamController<SyncStatus>.broadcast();
+  Stream<SyncStatus> get statusStream => _statusCtrl.stream;
+
+  Timer? _timer;
+  bool _syncing = false;
+  final Map<String, Set<String>> _columnCache = {};
+
+  void _emit(SyncStatus status) {
+    if (!_statusCtrl.isClosed) _statusCtrl.add(status);
+  }
+
+  Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
+
+  String _randomHex(int bytes) {
+    final rnd = Random.secure();
+    return List.generate(bytes, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  Future<String> deviceId() async {
+    final prefs = await _prefs;
+    var id = prefs.getString(keyDeviceId);
+    if (id == null || id.isEmpty) {
+      id = 'dev-${_randomHex(6)}';
+      await prefs.setString(keyDeviceId, id);
+    }
+    return id;
+  }
+
+  Future<bool> get isConfigured async {
+    final prefs = await _prefs;
+    return (prefs.getString(keyServerUrl) ?? '').isNotEmpty && (prefs.getString(keyToken) ?? '').isNotEmpty;
+  }
+
+  Future<int> pendingCount() async {
+    try {
+      final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM sync_outbox WHERE synced = 0');
+      return (rows.first['c'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<DateTime?> lastSyncAt() async {
+    final prefs = await _prefs;
+    final ms = prefs.getInt(keyLastSync);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<SyncStatus> currentStatus({String? message, int pulled = 0, bool syncing = false}) async {
+    return SyncStatus(
+      online: await isConfigured,
+      syncing: syncing,
+      pending: await pendingCount(),
+      pulled: pulled,
+      lastSyncAt: await lastSyncAt(),
+      message: message,
+    );
+  }
+
+  void _normalizeUrl(SharedPreferences prefs, String url) {
+    var u = url.trim();
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    prefs.setString(keyServerUrl, u);
+  }
+
+  /// Logs this device in to the sync server and stores the device
+  /// token. Throws with the server/transport error message on failure.
+  Future<void> login({
+    required String serverUrl,
+    required String username,
+    required String password,
+    String? deviceName,
+  }) async {
+    final prefs = await _prefs;
+    var base = serverUrl.trim();
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    final id = await deviceId();
+    final name = (deviceName != null && deviceName.trim().isNotEmpty) ? deviceName.trim() : 'Device';
+    final response = await _http
+        .post(
+          Uri.parse('$base/auth/login'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'username': username, 'password': password, 'deviceName': name, 'deviceId': id}),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      String msg = 'Server login failed (${response.statusCode})';
+      try {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        msg = (body['error'] as String?) ?? msg;
+      } catch (_) {}
+      throw Exception(msg);
+    }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final token = body['token'] as String?;
+    if (token == null || token.isEmpty) throw Exception('Server did not return a token');
+    _normalizeUrl(prefs, base);
+    await prefs.setString(keyToken, token);
+    await prefs.setString(keyDeviceName, name);
+    await prefs.setString(keyDeviceId, (body['deviceId'] as String?) ?? id);
+    _emit(await currentStatus(message: 'Logged in to sync server'));
+  }
+
+  // -------------------------------------------------------------------------
+  // Row (de)serialization helpers (BLOB columns as base64 markers)
+  // -------------------------------------------------------------------------
+
+  static Object? _encodeValue(Object? v) {
+    if (v is Uint8List) return {'__blob_b64': base64Encode(v)};
+    return v;
+  }
+
+  static Map<String, Object?> _encodeRow(Map<String, Object?> row) =>
+      row.map((k, v) => MapEntry(k, _encodeValue(v)));
+
+  static Object? _decodeValue(Object? v) {
+    if (v is Map && v.length == 1 && v.containsKey('__blob_b64')) {
+      return Uint8List.fromList(base64Decode(v['__blob_b64'] as String));
+    }
+    return v;
+  }
+
+  static Map<String, Object?> _decodeRow(Map<String, dynamic> row) =>
+      row.map((k, v) => MapEntry(k, _decodeValue(v)));
+
+  Future<Set<String>> _columnsOf(DatabaseExecutor exec, String table) async {
+    if (_columnCache.containsKey(table)) return _columnCache[table]!;
+    // NOTE: must use the transaction executor while applying a pull
+    // batch — querying `db` inside an open transaction deadlocks
+    // sqflite's single connection.
+    final rows = await exec.rawQuery('PRAGMA table_info($table)');
+    final cols = rows.map((r) => r['name'] as String).toSet();
+    _columnCache[table] = cols;
+    return cols;
+  }
+
+  Future<Map<String, Object?>?> _readRow(String table, int id) async {
+    final rows = await db.query(table, where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  // -------------------------------------------------------------------------
+  // Push / pull
+  // -------------------------------------------------------------------------
+
+  Future<int> _push(String base, String token, String myDeviceId) async {
+    final pending = await db.query(
+      'sync_outbox',
+      where: 'synced = 0',
+      orderBy: 'id ASC',
+      limit: 500,
+    );
+    if (pending.isEmpty) return 0;
+
+    final changes = <Map<String, dynamic>>[];
+    final outboxIdByUuid = <String, int>{};
+    for (final row in pending) {
+      final entity = row['entity'] as String;
+      final entityId = (row['entity_id'] as num).toInt();
+      final operation = row['operation'] as String;
+      final outboxId = (row['id'] as num).toInt();
+      final changedAt = (row['changed_at'] as num?)?.toInt() ?? 0;
+      if (excludedTables.contains(entity)) continue;
+
+      final uuid = '$myDeviceId:$outboxId';
+      outboxIdByUuid[uuid] = outboxId;
+      if (operation == 'D') {
+        changes.add({
+          'uuid': uuid,
+          'entity': entity,
+          'entityId': entityId,
+          'operation': operation,
+          'updatedAt': changedAt,
+          'deleted': true,
+          'data': null,
+        });
+      } else {
+        final current = await _readRow(entity, entityId);
+        if (current == null) {
+          // Row deleted after the change was queued: send a tombstone.
+          changes.add({
+            'uuid': uuid,
+            'entity': entity,
+            'entityId': entityId,
+            'operation': 'D',
+            'updatedAt': changedAt,
+            'deleted': true,
+            'data': null,
+          });
+        } else {
+          final updatedAt = (current['updated_at'] as num?)?.toInt() ?? changedAt;
+          changes.add({
+            'uuid': uuid,
+            'entity': entity,
+            'entityId': entityId,
+            'operation': operation,
+            'updatedAt': updatedAt,
+            'deleted': false,
+            'data': _encodeRow(current),
+          });
+        }
+      }
+    }
+    if (changes.isEmpty) return 0;
+
+    final response = await _http
+        .post(
+          Uri.parse('$base/sync/push'),
+          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+          body: jsonEncode({'deviceId': myDeviceId, 'changes': changes}),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('Push failed (${response.statusCode})');
+    }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final results = (body['results'] as List?) ?? const [];
+    final acceptedIds = <int>[];
+    for (final r in results) {
+      final uuid = (r as Map<String, dynamic>)['uuid'] as String?;
+      final outboxId = uuid == null ? null : outboxIdByUuid[uuid];
+      if (outboxId != null) acceptedIds.add(outboxId);
+    }
+    if (acceptedIds.isNotEmpty) {
+      final placeholders = List.filled(acceptedIds.length, '?').join(',');
+      await db.rawUpdate('UPDATE sync_outbox SET synced = 1 WHERE id IN ($placeholders)', acceptedIds);
+    }
+    // Prune acknowledged queue entries older than 7 days.
+    final cutoff = DateTime.now().millisecondsSinceEpoch - const Duration(days: 7).inMilliseconds;
+    await db.rawDelete('DELETE FROM sync_outbox WHERE synced = 1 AND changed_at < ?', [cutoff]);
+    return changes.length;
+  }
+
+  Future<int> _pull(String base, String token, String myDeviceId, {required bool longPoll}) async {
+    final prefs = await _prefs;
+    var cursor = prefs.getInt(keyCursor) ?? 0;
+    var applied = 0;
+
+    for (var round = 0; round < 5; round++) {
+      final timeoutSec = longPoll && round == 0 ? 15 : 0;
+      final uri = Uri.parse('$base/sync/pull').replace(queryParameters: {
+        'since': '$cursor',
+        'timeout': '$timeoutSec',
+      });
+      final response = await _http
+          .get(uri, headers: {'Authorization': 'Bearer $token'})
+          .timeout(Duration(seconds: timeoutSec + 20));
+      if (response.statusCode != 200) {
+        throw Exception('Pull failed (${response.statusCode})');
+      }
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final changes = (body['changes'] as List?) ?? const [];
+      final nextCursor = (body['nextCursor'] as num?)?.toInt() ?? cursor;
+      if (changes.isEmpty) {
+        cursor = nextCursor;
+        break;
+      }
+
+      await db.transaction((txn) async {
+        await txn.rawUpdate('UPDATE sync_guard SET suppressed = 1 WHERE id = 1');
+        try {
+          for (final raw in changes) {
+            cursor = ((raw as Map<String, dynamic>)['seq'] as num).toInt();
+            final origin = raw['originDevice'] as String?;
+            if (origin == myDeviceId) continue; // our own change echoed back
+            final entity = raw['entity'] as String;
+            if (excludedTables.contains(entity)) continue;
+            final entityId = (raw['entityId'] as num).toInt();
+            final updatedAt = (raw['updatedAt'] as num?)?.toInt() ?? 0;
+            final deleted = raw['deleted'] == true;
+            final local = await txn.query(entity, where: 'id = ?', whereArgs: [entityId], limit: 1);
+            final localUpdated = local.isEmpty ? null : (local.first['updated_at'] as num?)?.toInt();
+            // Last-write-wins: skip strictly older incoming rows.
+            if (localUpdated != null && updatedAt < localUpdated) continue;
+            if (deleted) {
+              if (local.isNotEmpty) {
+                await txn.delete(entity, where: 'id = ?', whereArgs: [entityId]);
+                applied++;
+              }
+              continue;
+            }
+            final data = raw['data'] as Map<String, dynamic>;
+            final decoded = _decodeRow(data);
+            final cols = await _columnsOf(txn, entity);
+            final filtered = <String, Object?>{
+              for (final e in decoded.entries)
+                if (cols.contains(e.key)) e.key: e.value,
+            };
+            if (!filtered.containsKey('id')) filtered['id'] = entityId;
+            await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+            applied++;
+          }
+        } finally {
+          await txn.rawUpdate('UPDATE sync_guard SET suppressed = 0 WHERE id = 1');
+        }
+      });
+      await prefs.setInt(keyCursor, nextCursor);
+      cursor = nextCursor;
+      if (changes.length < 500) break;
+    }
+    await prefs.setInt(keyCursor, cursor);
+    return applied;
+  }
+
+  /// One push+pull cycle. Returns quickly with `skipped` when sync is
+  /// not configured or this is a limited-mode in-memory database;
+  /// throws nothing — offline/transport failures come back as
+  /// `ok: false` with the pending count so callers can show queued state.
+  Future<SyncResult> syncNow({bool longPoll = false}) async {
+    if (_syncing) {
+      return SyncResult(skipped: true, reason: 'Sync already in progress', pending: await pendingCount());
+    }
+    _syncing = true;
+    _emit(await currentStatus(syncing: true, message: 'Syncing…'));
+    try {
+      if (!allowInMemory) {
+        final dbList = await db.rawQuery('PRAGMA database_list');
+        final file = dbList.isEmpty ? null : dbList.first['file'] as String?;
+        if (file == null || file.isEmpty) {
+          _emit(await currentStatus(message: 'Limited mode — sync disabled'));
+          return SyncResult(skipped: true, reason: 'Limited mode (in-memory database)', pending: await pendingCount());
+        }
+      }
+      final prefs = await _prefs;
+      final base = (prefs.getString(keyServerUrl) ?? '').trim();
+      final token = prefs.getString(keyToken) ?? '';
+      if (base.isEmpty || token.isEmpty) {
+        _emit(await currentStatus(message: 'Sync not configured'));
+        return SyncResult(skipped: true, reason: 'Sync not configured', pending: await pendingCount());
+      }
+      final myDeviceId = await deviceId();
+      final pushed = await _push(base, token, myDeviceId);
+      final pulled = await _pull(base, token, myDeviceId, longPoll: longPoll);
+      final now = DateTime.now();
+      await prefs.setInt(keyLastSync, now.millisecondsSinceEpoch);
+      final pending = await pendingCount();
+      _emit(SyncStatus(online: true, pending: pending, pulled: pulled, lastSyncAt: now, message: 'Synced'));
+      return SyncResult(ok: true, pushed: pushed, pulled: pulled, pending: pending);
+    } catch (e) {
+      final pending = await pendingCount();
+      _emit(SyncStatus(online: false, pending: pending, message: 'Offline — $pending change(s) queued'));
+      return SyncResult(ok: false, reason: '$e', pending: pending);
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  /// Starts periodic auto-sync (every 20s) when configured.
+  /// Safe to call repeatedly; reads the `sync_auto` preference.
+  Future<void> startAutoSync() async {
+    if (_timer != null) return;
+    final prefs = await _prefs;
+    if (!(prefs.getBool(keyAutoSync) ?? true)) return;
+    if (!await isConfigured) return;
+    unawaited(syncNow());
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      unawaited(syncNow(longPoll: true));
+    });
+  }
+
+  void stopAutoSync() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  Future<void> setAutoSync(bool enabled) async {
+    final prefs = await _prefs;
+    await prefs.setBool(keyAutoSync, enabled);
+    if (enabled) {
+      await startAutoSync();
+    } else {
+      stopAutoSync();
+    }
+  }
+
+  void dispose() {
+    stopAutoSync();
+    _statusCtrl.close();
+  }
+}

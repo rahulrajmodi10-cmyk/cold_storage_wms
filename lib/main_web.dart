@@ -18,6 +18,7 @@ import 'screens/barcode_scanner_screen.dart';
 import 'services/inventory_service.dart';
 import 'services/location_service.dart';
 import 'services/stock_loan_service.dart';
+import 'services/sync_service.dart';
 import 'services/storage_map_service.dart';
 import 'services/temperature_service.dart';
 import 'services/receiving_service.dart';
@@ -103,6 +104,7 @@ void _setupServiceLocator(Database db) {
   getIt.registerSingleton<InventoryService>(InventoryService(db));
   getIt.registerSingleton<LocationService>(LocationService(db));
   getIt.registerSingleton<StockLoanService>(StockLoanService(db));
+  getIt.registerSingleton<SyncService>(SyncService(db));
   getIt.registerSingleton<StorageMapService>(StorageMapService(db));
   getIt.registerSingleton<TemperatureService>(TemperatureService(db));
   getIt.registerSingleton<ReceivingService>(ReceivingService(db));
