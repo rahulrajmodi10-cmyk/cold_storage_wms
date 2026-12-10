@@ -15,6 +15,7 @@ import '../services/sales_order_service.dart';
 import '../services/financial_report_service.dart';
 import 'parties_screen.dart';
 import 'stock_loans_screen.dart';
+import 'accounts_screen.dart';
 import '../service_locator.dart';
 import '../services/stock_loan_service.dart';
 import 'package:sqflite/sqflite.dart' show Database;
@@ -185,6 +186,11 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 case 'export':
                   _exportSummary();
                   break;
+                case 'accounts':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (context) => const AccountsScreen()),
+                  ).then((_) => _loadData());
+                  break;
               }
             },
             itemBuilder: (context) => const [
@@ -192,6 +198,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
               PopupMenuItem(value: 'gst', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.receipt_long), title: Text('GST Returns'))),
               PopupMenuItem(value: 'print', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.print), title: Text('Bluetooth POS print'))),
               PopupMenuItem(value: 'export', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.download), title: Text('Export finance summary'))),
+              PopupMenuItem(value: 'accounts', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.account_balance_wallet_outlined), title: Text('Accounts & Ledgers'))),
             ],
           ),
           IconButton(
@@ -205,7 +212,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
           : RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -213,6 +220,8 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                     _buildPLSummary(),
                     const SizedBox(height: 16),
                     _buildStockLoansCard(),
+                    const SizedBox(height: 16),
+                    _buildAccountsCard(),
                     const SizedBox(height: 16),
                     // Balance Sheet Summary
                     _buildBalanceSheetSummary(),
@@ -233,6 +242,22 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildAccountsCard() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.account_balance_wallet_outlined)),
+        title: const Text('Accounts & Ledgers'),
+        subtitle: const Text('Chart of accounts • Journal • Day book • Reports'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (context) => const AccountsScreen()),
+          ).then((_) => _loadData());
+        },
+      ),
     );
   }
 
@@ -283,7 +308,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Profit & Loss Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('Profit & Loss Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -309,7 +334,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     return Card(
       color: color.withValues(alpha: 0.1),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -322,8 +347,10 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
             ),
             const SizedBox(height: 8),
             Text(
-              NumberFormat.currency(symbol: '₹').format(value),
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color),
+              NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(value),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -343,7 +370,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Balance Sheet Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text('Balance Sheet Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             Chip(
               label: Text(balanced ? 'Balanced' : 'Unbalanced', style: const TextStyle(color: Colors.white)),
               backgroundColor: balanced ? Colors.green : Colors.red,
@@ -372,11 +399,11 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Aged Receivables', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('Aged Receivables', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             ...aging.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -385,7 +412,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 children: [
                   Text(e.key),
                   Text(
-                    NumberFormat.currency(symbol: '₹').format(e.value),
+                    NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(e.value),
                     style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -397,7 +424,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
               children: [
                 const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(
-                  NumberFormat.currency(symbol: '₹').format(aging.values.fold(0.0, (a, b) => a + b)),
+                  NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(aging.values.fold(0.0, (a, b) => a + b)),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -416,11 +443,11 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Aged Payables', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('Aged Payables', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             ...aging.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -429,7 +456,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                 children: [
                   Text(e.key),
                   Text(
-                    NumberFormat.currency(symbol: '₹').format(e.value),
+                    NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(e.value),
                     style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -441,7 +468,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
               children: [
                 const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(
-                  NumberFormat.currency(symbol: '₹').format(aging.values.fold(0.0, (a, b) => a + b)),
+                  NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(aging.values.fold(0.0, (a, b) => a + b)),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -513,15 +540,20 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
   Widget _buildTrialBalance() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Trial Balance', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('Trial Balance', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
+                columnSpacing: 18,
+                horizontalMargin: 12,
+                headingRowHeight: 34,
+                dataRowMinHeight: 30,
+                dataRowMaxHeight: 34,
                 columns: const [
                   DataColumn(label: Text('Account')),
                   DataColumn(label: Text('Debit'), numeric: true),
@@ -533,9 +565,9 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
                   double balance = e.value;
                   return DataRow(cells: [
                     DataCell(Text(e.key.split(' - ').last)),
-                    DataCell(Text(balance > 0 ? NumberFormat.currency(symbol: '₹').format(balance) : '')),
-                    DataCell(Text(balance < 0 ? NumberFormat.currency(symbol: '₹').format(-balance) : '')),
-                    DataCell(Text(NumberFormat.currency(symbol: '₹').format(balance))),
+                    DataCell(Text(balance > 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance) : '')),
+                    DataCell(Text(balance < 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(-balance) : '')),
+                    DataCell(Text(NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance))),
                   ]);
                 }).toList(),
               ),

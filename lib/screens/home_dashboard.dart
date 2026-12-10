@@ -52,6 +52,7 @@ import 'parties_screen.dart';
 import 'alerts_screen.dart';
 import 'operations_screen.dart';
 import 'storage_map_screen.dart';
+import 'accounts_screen.dart';
 import 'login_screen.dart';
 import 'settings_screen.dart';
 import 'package:sqflite/sqflite.dart';
@@ -560,6 +561,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   _action('Camera Count', Icons.videocam, Colors.purple, () => _go(4)),
                   _action('Storage Map', Icons.map_outlined, Colors.teal.shade700,
                       () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StorageMapScreen(role: widget.role, userId: widget.userId)))),
+                  _action('Accounts', Icons.account_balance_wallet_outlined, Colors.indigo,
+                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountsScreen(role: widget.role, userId: widget.userId)))),
                   _action('Settings', Icons.settings, Colors.blueGrey, _openSettings),
                 ],
               ),
@@ -580,7 +583,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Welcome, ${widget.username}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Welcome, ${widget.username}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 Text('Role: ${widget.role} • Tap Settings for backup, GST/WhatsApp/Email config', style: const TextStyle(color: Colors.grey)),
               ]),
             ),
@@ -600,7 +603,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, color: color),
             const SizedBox(height: 8),
-            Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
+            Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ]),

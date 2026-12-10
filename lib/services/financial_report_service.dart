@@ -186,4 +186,101 @@ class FinancialReportService {
       ORDER BY ap.due_date
     ''', [asOfDate, asOfDate, asOfDate, asOfDate]);
   }
+
+  /// Ledger for one account: opening balance (chart opening balance plus
+  /// net posted movement before [fromDate]), every posted line in the
+  /// period with a running balance, and the closing balance.
+  /// Sign convention matches the trial balance: ASSET/EXPENSE are
+  /// debit-normal, everything else credit-normal.
+  Future<Map<String, dynamic>> getAccountLedger(
+    int accountId, {
+    int? fromDate,
+    int? toDate,
+  }) async {
+    final account = await chartOfAccountsService.getAccount(accountId);
+    if (account == null) throw StateError('Account not found');
+    final from = fromDate ?? 0;
+    final to = toDate ?? DateTime.now().millisecondsSinceEpoch;
+    final debitNormal = account.type == 'ASSET' || account.type == 'EXPENSE';
+
+    double net(num? debit, num? credit) {
+      final d = debit?.toDouble() ?? 0;
+      final c = credit?.toDouble() ?? 0;
+      return debitNormal ? d - c : c - d;
+    }
+
+    final pre = await db.rawQuery('''
+      SELECT COALESCE(SUM(jel.debit), 0) AS d, COALESCE(SUM(jel.credit), 0) AS c
+      FROM journal_entry_lines jel
+      JOIN journal_entries je ON je.id = jel.entry_id
+      WHERE jel.account_id = ? AND je.status = 'POSTED' AND je.entry_date < ?
+    ''', [accountId, from]);
+    var running = account.openingBalance + net(pre.first['d'] as num?, pre.first['c'] as num?);
+    final openingBalance = running;
+
+    final rows = await db.rawQuery('''
+      SELECT je.id AS entry_id, je.entry_number, je.entry_date,
+             je.narration AS entry_narration, jel.narration AS line_narration,
+             jel.debit, jel.credit
+      FROM journal_entry_lines jel
+      JOIN journal_entries je ON je.id = jel.entry_id
+      WHERE jel.account_id = ? AND je.status = 'POSTED'
+        AND je.entry_date >= ? AND je.entry_date <= ?
+      ORDER BY je.entry_date ASC, je.id ASC, jel.id ASC
+    ''', [accountId, from, to]);
+
+    final lines = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final debit = (row['debit'] as num?)?.toDouble() ?? 0;
+      final credit = (row['credit'] as num?)?.toDouble() ?? 0;
+      running += net(debit, credit);
+      lines.add({
+        'entryId': (row['entry_id'] as num).toInt(),
+        'entryNumber': row['entry_number'],
+        'entryDate': (row['entry_date'] as num).toInt(),
+        'narration': (row['line_narration'] as String?)?.isNotEmpty == true
+            ? row['line_narration']
+            : row['entry_narration'],
+        'debit': debit,
+        'credit': credit,
+        'balance': running,
+      });
+    }
+
+    return {
+      'account': account,
+      'openingBalance': openingBalance,
+      'closingBalance': running,
+      'lines': lines,
+    };
+  }
+
+  /// Posted journal entries in a date range with per-entry totals,
+  /// newest first (the classic day book).
+  Future<List<Map<String, dynamic>>> getDayBook({required int fromDate, required int toDate}) async {
+    final rows = await db.rawQuery('''
+      SELECT je.id, je.entry_number, je.entry_date, je.narration,
+             je.reference_type, je.reference_id, je.status,
+             COALESCE(SUM(jel.debit), 0) AS total_debit,
+             COALESCE(SUM(jel.credit), 0) AS total_credit,
+             COUNT(jel.id) AS line_count
+      FROM journal_entries je
+      LEFT JOIN journal_entry_lines jel ON jel.entry_id = je.id
+      WHERE je.status = 'POSTED' AND je.entry_date >= ? AND je.entry_date <= ?
+      GROUP BY je.id
+      ORDER BY je.entry_date DESC, je.id DESC
+    ''', [fromDate, toDate]);
+    return rows.map((r) => <String, dynamic>{
+          'id': (r['id'] as num).toInt(),
+          'entryNumber': r['entry_number'],
+          'entryDate': (r['entry_date'] as num).toInt(),
+          'narration': r['narration'],
+          'referenceType': r['reference_type'],
+          'referenceId': (r['reference_id'] as num?)?.toInt(),
+          'status': r['status'],
+          'totalDebit': (r['total_debit'] as num?)?.toDouble() ?? 0,
+          'totalCredit': (r['total_credit'] as num?)?.toDouble() ?? 0,
+          'lineCount': (r['line_count'] as num?)?.toInt() ?? 0,
+        }).toList();
+  }
 }
