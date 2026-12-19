@@ -348,6 +348,36 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   void _go(int i) => setState(() => _index = i);
 
+  /// Android/iOS back on this root screen must not exit immediately.
+  /// Non-Home tabs return to Home; pressing Back again on Home asks
+  /// for confirmation. Pushed routes (Settings/Accounts/Storage Map)
+  /// are handled by their own Navigator routes and pop normally.
+  Future<bool> _onWillPop() async {
+    if (_index != 0) {
+      _go(0);
+      return false;
+    }
+
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Exit Cold Storage WMS?'),
+        content: const Text('Your work is saved locally and will sync when online.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Exit'),
+          ),
+        ],
+      ),
+    );
+    return shouldExit ?? false;
+  }
+
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(db: getIt<Database>(), role: widget.role)));
   }
@@ -370,7 +400,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final useRail = width >= 900;
     final body = _buildBody();
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final navigator = Navigator.of(context);
+        final shouldPop = await _onWillPop();
+        if (!mounted || !shouldPop) return;
+        navigator.pop();
+      },
+      child: Scaffold(
       appBar: AppBar(
         elevation: 0,
         titleSpacing: 16,
@@ -447,6 +486,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
               ],
             ),
+      ),
     );
   }
 

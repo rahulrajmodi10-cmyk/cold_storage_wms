@@ -38,4 +38,42 @@ void main() {
 
     await tester.runAsync(() => db.close());
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('Android back at login root asks before exiting', (WidgetTester tester) async {
+    final db = (await tester.runAsync<Database>(() async {
+      getIt.reset();
+      final db = await createTestDatabase();
+      setupServiceLocator(db);
+      return db;
+    }))!;
+
+    await tester.pumpWidget(const ColdStorageWMS(dbInitSuccess: true));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Exit Cold Storage WMS?'), findsNothing);
+
+    // Simulate the platform back button at the root route. The app must
+    // show its exit confirmation instead of popping/closing immediately.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Exit Cold Storage WMS?'), findsOneWidget);
+    expect(find.text('Stay'), findsOneWidget);
+    expect(find.text('Exit'), findsOneWidget);
+
+    await tester.tap(find.text('Stay'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Exit Cold Storage WMS?'), findsNothing);
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() => db.close());
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }
