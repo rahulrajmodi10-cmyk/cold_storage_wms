@@ -285,14 +285,21 @@ jobs:
           }
         shell: powershell
       - name: Verify committed desktop platforms
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           # Platform folders are committed to the repo. Do NOT run
           # `flutter create` here: it re-resolves pub and can silently
           # upgrade packages (e.g. image without archive) mid-build.
           if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then test -f linux/CMakeLists.txt; fi
           if [ "${{ matrix.os }}" = "macos-latest" ]; then test -f macos/Runner.xcodeproj/project.pbxproj; fi
-          if [ "${{ matrix.os }}" = "windows-2022" ]; then test -f windows/CMakeLists.txt; fi
           ls -la
+      - name: Verify committed Windows platform
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          if (-not (Test-Path 'windows/CMakeLists.txt')) { throw 'windows/CMakeLists.txt is missing' }
+          Get-ChildItem
       - name: Build Linux
         if: matrix.os == 'ubuntu-latest'
         timeout-minutes: 30
