@@ -240,6 +240,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     needs: [analyze]
     strategy:
+      # One desktop OS must not cancel the others: macOS/Windows need
+      # their own diagnosis if they ever regress independently.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-2022]
     steps:
@@ -281,48 +284,15 @@ jobs:
             Start-Sleep -Seconds 15
           }
         shell: powershell
-      - name: Create Linux platform directory
-        if: matrix.os == 'ubuntu-latest'
+      - name: Verify committed desktop platforms
         run: |
-          echo "=== Checking if linux directory exists ==="
+          # Platform folders are committed to the repo. Do NOT run
+          # `flutter create` here: it re-resolves pub and can silently
+          # upgrade packages (e.g. image without archive) mid-build.
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then test -f linux/CMakeLists.txt; fi
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then test -f macos/Runner.xcodeproj/project.pbxproj; fi
+          if [ "${{ matrix.os }}" = "windows-2022" ]; then test -f windows/CMakeLists.txt; fi
           ls -la
-          if [ ! -d "linux" ]; then
-            echo "Creating Linux platform directory..."
-            flutter create --platforms=linux .
-            ls -la linux/
-          else
-            echo "Linux platform directory already exists"
-            ls -la linux/
-          fi
-      - name: Create macOS platform directory
-        if: matrix.os == 'macos-latest'
-        run: |
-          echo "=== Checking if macos directory exists ==="
-          ls -la
-          if [ ! -d "macos" ]; then
-            echo "Creating macOS platform directory..."
-            flutter create --platforms=macos .
-            ls -la macos/
-          else
-            echo "macOS platform directory already exists"
-            ls -la macos/
-          fi
-      - name: Create Windows platform directory
-        if: matrix.os == 'windows-2022'
-        run: |
-          Write-Host "=== Checking if windows directory exists ==="
-          Get-ChildItem
-          if (-not (Test-Path "windows")) {
-            Write-Host "Creating Windows platform directory..."
-            flutter create --platforms=windows .
-            if (Test-Path "windows") {
-              Get-ChildItem windows/
-            }
-          } else {
-            Write-Host "Windows platform directory already exists"
-            Get-ChildItem windows/
-          }
-        shell: powershell
       - name: Build Linux
         if: matrix.os == 'ubuntu-latest'
         timeout-minutes: 30

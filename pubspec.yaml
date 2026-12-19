@@ -20,8 +20,10 @@ dependencies:
   # riverpod: ^2.5.1  # Alternative state management
 
   # Camera & AI
-  camera: ^0.11.0
-  image: ^4.2.0
+  camera: ^0.11.4
+  # Exact pin: image >=4.6 needs archive >=4.1 API (decodeLazy),
+  # but pdf/flutter_local_notifications constrain archive <4.1 here.
+  image: 4.5.4
   tflite_flutter: ^0.12.1
   # tflite_flutter_helper: ^0.3.1  # Optional helper
 
@@ -89,6 +91,10 @@ dev_dependencies:
   test: ^1.24.0
 
 dependency_overrides:
+  # camera 0.11.4 still resolves camera_web 0.3.5 through its platform
+  # interface constraint; 0.3.5+7 fixes the Dart 3.10 web interop errors
+  # ("@JS annotation on an extension type constructor has no effect").
+  camera_web: 0.3.5+7
   # Override flutter_plugin_android_lifecycle to a version compatible with Dart 3.7.2
   flutter_plugin_android_lifecycle: 2.0.30
   # Override permission_handler_android to avoid AGP 9.0 requirement
