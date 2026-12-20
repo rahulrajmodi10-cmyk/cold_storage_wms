@@ -34,7 +34,7 @@ class CommunicationHelper {
   }
 
   static Future<void> shareText(String text, {String? subject}) async {
-    await Share.share(text, subject: subject);
+    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
   }
 
   static Future<void> openUrl(String url) async {

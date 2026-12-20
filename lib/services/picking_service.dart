@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'audit_service.dart';
 import 'inventory_service.dart';
 import 'location_service.dart';
+import '../models/inventory_item.dart';
 import '../models/transfer_record.dart';
 
 class PickingService {
@@ -59,24 +60,27 @@ class PickingService {
     final record = TransferRecord.fromMap(maps.first);
     if (record.reason != 'pick_request') throw StateError('Not a pick request');
 
-    final item = await inventoryService.getItemById(record.itemId);
-    if (item == null) throw StateError('Item not found');
-
     await db.transaction((txn) async {
+      // Re-read the item *inside* the transaction: the stock check must
+      // reflect changes made since the request was created, and querying
+      // the main database handle while a write transaction is open
+      // deadlocks sqflite's single connection (old bug: this used
+      // inventoryService/locationService on the main `db`).
+      final itemMaps = await txn.query('inventory_item', where: 'id = ?', whereArgs: [record.itemId]);
+      if (itemMaps.isEmpty) throw StateError('Item not found');
+      final item = InventoryItem.fromMap(itemMaps.first);
+      if (item.status == 'QUARANTINED') throw StateError('Item is quarantined');
+      if (item.quantity < record.quantity) throw StateError('Insufficient stock');
+
       // Update inventory quantity
       await txn.update('inventory_item', {
         'quantity': item.quantity - record.quantity,
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       }, where: 'id = ?', whereArgs: [item.id]);
 
-      // Update location utilization
+      // Update location utilization (clamped to [0, capacity])
       if (item.locationId != null) {
-        final loc = await locationService.getLocation(item.locationId!);
-        if (loc != null) {
-          await txn.update('storage_location', {
-            'current_utilization': loc.currentUtilization - record.quantity,
-          }, where: 'id = ?', whereArgs: [item.locationId!]);
-        }
+        await _adjustUtilization(txn, item.locationId!, -record.quantity);
       }
 
       // Create completion transfer record
@@ -109,5 +113,16 @@ class PickingService {
   Future<List<TransferRecord>> getPendingPicks() async {
     final maps = await db.query('transfer_record', where: 'reason = ?', whereArgs: ['pick_request']);
     return maps.map((m) => TransferRecord.fromMap(m)).toList();
+  }
+
+  /// Adjust a location's utilization inside an open transaction, clamped
+  /// to [0, capacity] so data drift cannot wedge operations.
+  Future<void> _adjustUtilization(Transaction txn, int locationId, int delta) async {
+    final locMaps = await txn.query('storage_location', where: 'id = ?', whereArgs: [locationId]);
+    if (locMaps.isEmpty) return;
+    final current = (locMaps.first['current_utilization'] as num).toDouble();
+    final capacity = (locMaps.first['capacity'] as num).toDouble();
+    final next = (current + delta).clamp(0.0, capacity);
+    await txn.update('storage_location', {'current_utilization': next}, where: 'id = ?', whereArgs: [locationId]);
   }
 }

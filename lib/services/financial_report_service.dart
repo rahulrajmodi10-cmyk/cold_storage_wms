@@ -21,8 +21,10 @@ class FinancialReportService {
   // ============ Reports ============
 
   Future<Map<String, double>> getProfitLoss(int fromDate, int toDate) async {
-    final accounts = await chartOfAccountsService.getAccounts(type: 'REVENUE');
-    accounts.addAll(await chartOfAccountsService.getAccounts(type: 'EXPENSE'));
+    // Reports must include inactive accounts: deactivating an account
+    // mid-period must not erase its historical movements.
+    final accounts = await chartOfAccountsService.getAccounts(type: 'REVENUE', activeOnly: false);
+    accounts.addAll(await chartOfAccountsService.getAccounts(type: 'EXPENSE', activeOnly: false));
 
     final Map<String, double> results = {'revenue': 0.0, 'expense': 0.0};
 
@@ -54,7 +56,8 @@ class FinancialReportService {
   }
 
   Future<Map<String, dynamic>> getBalanceSheet(int asOfDate) async {
-    final accounts = await chartOfAccountsService.getAccounts();
+    // Inactive accounts still carry balances — include them.
+    final accounts = await chartOfAccountsService.getAccounts(activeOnly: false);
 
     double totalAssets = 0.0;
     double totalLiabilities = 0.0;
@@ -92,10 +95,11 @@ class FinancialReportService {
       }
     }
 
-    final pl = await getProfitLoss(
-      DateTime.fromMillisecondsSinceEpoch(asOfDate).copyWith(month: 1, day: 1).millisecondsSinceEpoch,
-      asOfDate
-    );
+    // Retained earnings = cumulative net profit from the beginning of
+    // time up to the as-of date (P&L accounts are not part of the equity
+    // loop above). Using only the current year dropped prior years'
+    // profits and made the balance sheet look unbalanced.
+    final pl = await getProfitLoss(0, asOfDate);
     totalEquity += pl['net_profit'] ?? 0.0;
 
     final balanced = (totalAssets - (totalLiabilities + totalEquity)).abs() < 0.01;
@@ -109,7 +113,7 @@ class FinancialReportService {
   }
 
   Future<Map<String, double>> getTrialBalance(int asOfDate) async {
-    final accounts = await chartOfAccountsService.getAccounts();
+    final accounts = await chartOfAccountsService.getAccounts(activeOnly: false);
     final Map<String, double> balances = {};
 
     for (final account in accounts) {

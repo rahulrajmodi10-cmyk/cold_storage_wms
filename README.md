@@ -1,6 +1,15 @@
 # Cold Storage Warehouse Management System (WMS)
 
+**Current version:** 1.3.0 (build 3)
+
 A comprehensive Flutter-based Warehouse Management System designed for cold storage facilities with integrated Accounts, Finance, Logistics, AI Camera Counting, Gatepass Management, and Barcode/QR Code Scanning.
+
+## Version & updates
+
+- The app version is kept in `pubspec.yaml` (`version: 1.3.0+3`) and mirrored in `lib/constants/app_version.dart`; `test/update_service_test.dart` fails if they drift apart.
+- Settings → **App version & updates** shows the installed version and checks the latest GitHub release (`rahulrajmodi10-cmyk/cold_storage_wms`), with release notes and direct APK download when a newer `vX.Y.Z` tag exists.
+- Releases follow the LedgerMate flow: bump the version/build number, add `RELEASE_NOTES_<version>.md`, build version-named APKs/AAB, publish the GitHub release and keep a copy under `/sdcard/Download/ColdStorageWMS/<version>/`.
+- Android release builds use the existing package id `com.example.cold_storage_wms`; installing an update over an older build keeps all local data.
 
 ## 🏗️ Architecture Overview
 

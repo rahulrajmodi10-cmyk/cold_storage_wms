@@ -7,6 +7,8 @@ import '../services/gst_return_service.dart';
 import '../services/finance_service.dart';
 import '../utils/communication_helper.dart';
 import '../utils/export_helper.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class GstReturnsScreen extends StatefulWidget {
   final GSTReturnService gstReturnService;
@@ -123,40 +125,117 @@ class _GstReturnsScreenState extends State<GstReturnsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('GST Returns'),
+        toolbarHeight: 66,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('GST Returns', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3)),
+            Text('Draft, file and export GSTR returns', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ],
+        ),
         actions: [
           IconButton(icon: const Icon(Icons.add_chart), tooltip: 'Generate draft (last month)', onPressed: _generate),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _reload),
         ],
       ),
-      body: FutureBuilder<List<GSTReturn>>(
-        future: _future,
-        builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final items = snap.data!;
-          if (items.isEmpty) {
-            return const Center(child: Text('No GST returns. Tap + to generate a draft from sales invoices.'));
-          }
-          return ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, i) {
-              final r = items[i];
-              return ListTile(
-                leading: Icon(r.status == 'FILED' ? Icons.verified : Icons.description, color: r.status == 'FILED' ? Colors.green : Colors.orange),
-                title: Text('${r.returnType} • ${r.period}'),
-                subtitle: Text('Taxable ₹${r.totalTaxableValue.toStringAsFixed(0)}  Tax ₹${(r.totalCgst + r.totalSgst + r.totalIgst + r.totalCess).toStringAsFixed(0)}  • ${r.status}'),
-                trailing: Wrap(spacing: 4, children: [
-                  IconButton(icon: const Icon(Icons.picture_as_pdf), tooltip: 'Export PDF/CSV', onPressed: () => _exportReturn(r)),
-                  IconButton(icon: const Icon(Icons.share), tooltip: 'Share/WhatsApp/Email', onPressed: () => _share(r)),
-                  if (r.status != 'FILED')
-                    IconButton(icon: const Icon(Icons.check_circle_outline), tooltip: 'Mark filed', onPressed: () => _markFiled(r)),
-                ]),
+      body: AppBackground(
+        child: FutureBuilder<List<GSTReturn>>(
+          future: _future,
+          builder: (context, snap) {
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final items = snap.data!;
+            if (items.isEmpty) {
+              return EmptyState(
+                icon: Icons.receipt_long_rounded,
+                title: 'No GST returns yet',
+                message: 'Tap + to generate a draft GSTR-3B from last month\'s sales invoices.',
+                action: FilledButton.icon(
+                  onPressed: _generate,
+                  icon: const Icon(Icons.add_chart_rounded, size: 18),
+                  label: const Text('Generate draft'),
+                ),
               );
-            },
-          );
-        },
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, i) {
+                final r = items[i];
+                final filed = r.status == 'FILED';
+                final color = filed ? AppColors.success : AppColors.amber;
+                return SurfaceCard(
+                  padding: const EdgeInsets.all(13),
+                  radius: 18,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppIconTile(filed ? Icons.verified_rounded : Icons.description_rounded, color, size: 42),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${r.returnType} • ${r.period}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.1),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Taxable ₹${r.totalTaxableValue.toStringAsFixed(0)}  •  Tax ₹${(r.totalCgst + r.totalSgst + r.totalIgst + r.totalCess).toStringAsFixed(0)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          filed
+                              ? const StatusPill('FILED', AppColors.success, icon: Icons.verified_rounded, compact: true)
+                              : StatusPill.forStatus(r.status, compact: true),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(Icons.picture_as_pdf_outlined, size: 20, color: AppColors.slate),
+                            tooltip: 'Export PDF/CSV',
+                            onPressed: () => _exportReturn(r),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.share_outlined, size: 20, color: AppColors.slate),
+                            tooltip: 'Share/WhatsApp/Email',
+                            onPressed: () => _share(r),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          if (r.status != 'FILED')
+                            IconButton(
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 20, color: AppColors.slate),
+                              tooltip: 'Mark filed',
+                              onPressed: () => _markFiled(r),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

@@ -24,6 +24,8 @@ import '../utils/export_helper.dart';
 import '../services/bluetooth_print_service.dart';
 import '../utils/bluetooth_printer_dialog.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class FinanceDashboard extends StatefulWidget {
   final ChartOfAccountsService chartOfAccountsService;
@@ -123,8 +125,17 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('Finance Dashboard'),
+        toolbarHeight: 66,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Finance Dashboard', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3)),
+            Text('P&L, balance sheet, aged reports & stock loans', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ],
+        ),
         actions: [
           // Period selector - using PopupMenuButton for better AppBar compatibility
           PopupMenuButton<int>(
@@ -209,36 +220,37 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // P&L Summary Cards
-                    _buildPLSummary(),
-                    const SizedBox(height: 16),
-                    _buildStockLoansCard(),
-                    const SizedBox(height: 16),
-                    _buildAccountsCard(),
-                    const SizedBox(height: 16),
-                    // Balance Sheet Summary
-                    _buildBalanceSheetSummary(),
-                    const SizedBox(height: 16),
-                    // Aged Receivables/Payables
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildAgedReceivables()),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildAgedPayables()),
-                      ],
+          : AppBackground(
+              child: RefreshIndicator(
+                onRefresh: _loadData,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1180),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // P&L Summary Cards
+                          _buildPLSummary(),
+                          const SizedBox(height: 14),
+                          _buildStockLoansCard(),
+                          const SizedBox(height: 12),
+                          _buildAccountsCard(),
+                          const SizedBox(height: 18),
+                          // Balance Sheet Summary
+                          _buildBalanceSheetSummary(),
+                          const SizedBox(height: 18),
+                          // Aged Receivables/Payables
+                          _buildAgedRow(),
+                          const SizedBox(height: 18),
+                          // Trial Balance
+                          _buildTrialBalance(),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    // Trial Balance
-                    _buildTrialBalance(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -246,17 +258,31 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
   }
 
   Widget _buildAccountsCard() {
-    return Card(
-      child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.account_balance_wallet_outlined)),
-        title: const Text('Accounts & Ledgers'),
-        subtitle: const Text('Chart of accounts • Journal • Day book • Reports'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (context) => const AccountsScreen()),
-          ).then((_) => _loadData());
-        },
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (context) => const AccountsScreen()),
+        ).then((_) => _loadData());
+      },
+      child: const Row(
+        children: [
+          AppIconTile(Icons.account_balance_wallet_outlined, AppColors.indigo, size: 44),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Accounts & Ledgers', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                SizedBox(height: 2),
+                Text('Chart of accounts • Journal • Day book • Reports', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+              ],
+            ),
+          ),
+          SizedBox(width: 6),
+          Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 22),
+        ],
       ),
     );
   }
@@ -279,21 +305,38 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
         final outstanding = open.fold(0.0, (s, x) => s + x.outstandingTotal);
         final overdue = open.where((x) => x.isOverdue).length;
         final lowCover = open.where((x) => x.needsMarginCall && !x.isOverdue).length;
-        return Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.handshake_outlined)),
-            title: const Text('Loans against stored stock'),
-            subtitle: Text(
-              '${open.length} open loan(s) • outstanding ${NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(outstanding)}'
-              '${overdue > 0 ? ' • $overdue overdue' : ''}'
-              '${lowCover > 0 ? ' • $lowCover low cover' : ''}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const StockLoansScreen()),
-              ).then((_) => _loadData());
-            },
+        return SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          radius: 18,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const StockLoansScreen()),
+            ).then((_) => _loadData());
+          },
+          child: Row(
+            children: [
+              const AppIconTile(Icons.handshake_outlined, AppColors.teal, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Loans against stored stock', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${open.length} open loan(s) • outstanding ${NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(outstanding)}'
+                      '${overdue > 0 ? ' • $overdue overdue' : ''}'
+                      '${lowCover > 0 ? ' • $lowCover low cover' : ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.35),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 22),
+            ],
           ),
         );
       },
@@ -308,20 +351,20 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Profit & Loss Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        const SectionHeader('Profit & Loss summary', subtitle: 'Revenue, expenses and net profit for the selected period'),
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: _buildSummaryCard('Revenue', revenue, Colors.green, Icons.trending_up)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildSummaryCard('Expenses', expenses, Colors.red, Icons.trending_down)),
-            const SizedBox(width: 12),
+            Expanded(child: _buildSummaryCard('Revenue', revenue, AppColors.success, Icons.trending_up_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: _buildSummaryCard('Expenses', expenses, AppColors.danger, Icons.trending_down_rounded)),
+            const SizedBox(width: 10),
             Expanded(
               child: _buildSummaryCard(
                 'Net Profit',
                 netProfit,
-                netProfit >= 0 ? Colors.green : Colors.red,
-                netProfit >= 0 ? Icons.check_circle : Icons.cancel,
+                netProfit >= 0 ? AppColors.success : AppColors.danger,
+                netProfit >= 0 ? Icons.check_circle_rounded : Icons.cancel_rounded,
               ),
             ),
           ],
@@ -331,29 +374,25 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
   }
 
   Widget _buildSummaryCard(String title, double value, Color color, IconData icon) {
-    return Card(
-      color: color.withValues(alpha: 0.1),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 20),
-                const SizedBox(width: 8),
-                Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(value),
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      color: color.withValues(alpha: 0.06),
+      border: Border.all(color: color.withValues(alpha: 0.18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconTile(icon, color, size: 36),
+          const SizedBox(height: 10),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+          const SizedBox(height: 3),
+          Text(
+            NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(value),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -367,27 +406,50 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Balance Sheet Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            Chip(
-              label: Text(balanced ? 'Balanced' : 'Unbalanced', style: const TextStyle(color: Colors.white)),
-              backgroundColor: balanced ? Colors.green : Colors.red,
-            ),
-          ],
+        SectionHeader(
+          'Balance Sheet Summary',
+          trailing: StatusPill(
+            balanced ? 'Balanced' : 'Unbalanced',
+            balanced ? AppColors.success : AppColors.danger,
+            icon: balanced ? Icons.check_circle_rounded : Icons.error_rounded,
+          ),
         ),
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: _buildSummaryCard('Total Assets', totalAssets, Colors.blue, Icons.account_balance)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildSummaryCard('Total Liabilities', totalLiabilities, Colors.orange, Icons.warning)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildSummaryCard('Total Equity', totalEquity, Colors.purple, Icons.people)),
+            Expanded(child: _buildSummaryCard('Total Assets', totalAssets, AppColors.cyan, Icons.account_balance_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: _buildSummaryCard('Total Liabilities', totalLiabilities, AppColors.amber, Icons.warning_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: _buildSummaryCard('Total Equity', totalEquity, AppColors.violet, Icons.people_rounded)),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildAgedRow() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 620) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildAgedReceivables(),
+              const SizedBox(height: 12),
+              _buildAgedPayables(),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _buildAgedReceivables()),
+            const SizedBox(width: 12),
+            Expanded(child: _buildAgedPayables()),
+          ],
+        );
+      },
     );
   }
 
@@ -397,42 +459,7 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
       aging[item['aging_bucket']] = (aging[item['aging_bucket']] ?? 0) + (item['outstanding_amount'] as num).toDouble();
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Aged Receivables', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ...aging.entries.map((e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(e.key),
-                  Text(
-                    NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(e.value),
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            )),
-            const Divider(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(
-                  NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(aging.values.fold(0.0, (a, b) => a + b)),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+    return _agingCard('Aged Receivables', Icons.call_received_rounded, AppColors.cyan, aging);
   }
 
   Widget _buildAgedPayables() {
@@ -441,40 +468,53 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
       aging[item['aging_bucket']] = (aging[item['aging_bucket']] ?? 0) + (item['outstanding_amount'] as num).toDouble();
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Aged Payables', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ...aging.entries.map((e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(e.key),
-                  Text(
-                    NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(e.value),
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                ],
+    return _agingCard('Aged Payables', Icons.call_made_rounded, AppColors.amber, aging);
+  }
+
+  Widget _agingCard(String title, IconData icon, Color color, Map<String, double> aging) {
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIconTile(icon, color, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
               ),
-            )),
-            const Divider(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...aging.entries.map((e) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3.5),
+            child: Row(
               children: [
-                const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                ),
                 Text(
-                  NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(aging.values.fold(0.0, (a, b) => a + b)),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(e.value),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.slate),
                 ),
               ],
             ),
-          ],
-        ),
+          )),
+          const Divider(height: 20),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Total', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              ),
+              Text(
+                NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(aging.values.fold(0.0, (a, b) => a + b)),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -538,42 +578,41 @@ class _FinanceDashboardState extends State<FinanceDashboard> {
     }
   }
   Widget _buildTrialBalance() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Trial Balance', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 18,
-                horizontalMargin: 12,
-                headingRowHeight: 34,
-                dataRowMinHeight: 30,
-                dataRowMaxHeight: 34,
-                columns: const [
-                  DataColumn(label: Text('Account')),
-                  DataColumn(label: Text('Debit'), numeric: true),
-                  DataColumn(label: Text('Credit'), numeric: true),
-                  DataColumn(label: Text('Balance'), numeric: true),
-                ],
-                rows: _trialBalance!.entries.map((e) {
-                  // This is simplified - in reality you'd show debit/credit separately
-                  double balance = e.value;
-                  return DataRow(cells: [
-                    DataCell(Text(e.key.split(' - ').last)),
-                    DataCell(Text(balance > 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance) : '')),
-                    DataCell(Text(balance < 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(-balance) : '')),
-                    DataCell(Text(NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance))),
-                  ]);
-                }).toList(),
-              ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('Trial Balance', subtitle: 'Debit / credit positions by account'),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 18,
+              horizontalMargin: 12,
+              headingRowHeight: 34,
+              dataRowMinHeight: 30,
+              dataRowMaxHeight: 34,
+              columns: const [
+                DataColumn(label: Text('Account')),
+                DataColumn(label: Text('Debit'), numeric: true),
+                DataColumn(label: Text('Credit'), numeric: true),
+                DataColumn(label: Text('Balance'), numeric: true),
+              ],
+              rows: _trialBalance!.entries.map((e) {
+                // This is simplified - in reality you'd show debit/credit separately
+                double balance = e.value;
+                return DataRow(cells: [
+                  DataCell(Text(e.key.split(' - ').last)),
+                  DataCell(Text(balance > 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance) : '')),
+                  DataCell(Text(balance < 0 ? NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(-balance) : '')),
+                  DataCell(Text(NumberFormat.currency(symbol: '₹', decimalDigits: 0).format(balance))),
+                ]);
+              }).toList(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

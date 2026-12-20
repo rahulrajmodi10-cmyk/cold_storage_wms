@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'audit_service.dart';
 import 'inventory_service.dart';
 import 'location_service.dart';
+import '../models/inventory_item.dart';
 
 class DispatchService {
   final Database db;
@@ -53,34 +54,41 @@ class DispatchService {
     return id;
   }
 
+  /// Gatepass statuses from which dispatch can never complete.
+  static const Set<String> _blockedStatuses = {'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED'};
+
   /// Complete dispatch: scan gatepass, reduce inventory, update location
   Future<void> completeDispatch(int gatepassId, {required int operatorId, int? userId}) async {
     final maps = await db.query('gatepass', where: 'id = ?', whereArgs: [gatepassId]);
     if (maps.isEmpty) throw StateError('Gatepass not found');
     final gp = maps.first;
 
-    if (gp['status'] == 'COMPLETED') throw StateError('Gatepass already completed');
-
-    final item = await inventoryService.getItemById(gp['item_id'] as int);
-    if (item == null) throw StateError('Item not found');
+    final status = (gp['status'] as String?) ?? '';
+    if (_blockedStatuses.contains(status)) {
+      throw StateError('Gatepass is $status and cannot be completed');
+    }
 
     await db.transaction((txn) async {
+      // Re-read the item inside the transaction so stock is revalidated
+      // at completion time, and so we never query the main database
+      // handle while a write transaction is open (sqflite deadlock).
+      final itemMaps = await txn.query('inventory_item', where: 'id = ?', whereArgs: [gp['item_id'] as int]);
+      if (itemMaps.isEmpty) throw StateError('Item not found');
+      final item = InventoryItem.fromMap(itemMaps.first);
+      final quantity = (gp['quantity'] as num).toInt();
+      if (item.quantity < quantity) throw StateError('Insufficient stock for dispatch');
+
       // Update inventory
-      final newQuantity = item.quantity - (gp['quantity'] as int);
+      final newQuantity = item.quantity - quantity;
       await txn.update('inventory_item', {
         'quantity': newQuantity,
         'status': newQuantity <= 0 ? 'DISPATCHED' : 'IN_STOCK',
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       }, where: 'id = ?', whereArgs: [item.id]);
 
-      // Update location utilization
+      // Update location utilization (clamped to [0, capacity])
       if (item.locationId != null) {
-        final loc = await locationService.getLocation(item.locationId!);
-        if (loc != null) {
-          await txn.update('storage_location', {
-            'current_utilization': loc.currentUtilization - (gp['quantity'] as int),
-          }, where: 'id = ?', whereArgs: [item.locationId!]);
-        }
+        await _adjustUtilization(txn, item.locationId!, -quantity);
       }
 
       // Create dispatch transfer record
@@ -88,7 +96,7 @@ class DispatchService {
         'item_id': item.id,
         'from_location': item.locationId,
         'to_location': null,
-        'quantity': -(gp['quantity'] as int),
+        'quantity': -quantity,
         'operator_id': operatorId,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
         'reason': 'dispatch',
@@ -104,11 +112,22 @@ class DispatchService {
       await auditService.logInTransaction(
         txn,
         action: 'dispatch_complete',
-        detail: 'Dispatched ${gp['quantity']} of ${item.sku} to ${gp['recipient']}',
+        detail: 'Dispatched $quantity of ${item.sku} to ${gp['recipient']}',
         entityType: 'inventory_item',
         entityId: item.id,
         userId: userId ?? operatorId,
       );
     });
+  }
+
+  /// Adjust a location's utilization inside an open transaction, clamped
+  /// to [0, capacity] so data drift cannot wedge operations.
+  Future<void> _adjustUtilization(Transaction txn, int locationId, int delta) async {
+    final locMaps = await txn.query('storage_location', where: 'id = ?', whereArgs: [locationId]);
+    if (locMaps.isEmpty) return;
+    final current = (locMaps.first['current_utilization'] as num).toDouble();
+    final capacity = (locMaps.first['capacity'] as num).toDouble();
+    final next = (current + delta).clamp(0.0, capacity);
+    await txn.update('storage_location', {'current_utilization': next}, where: 'id = ?', whereArgs: [locationId]);
   }
 }

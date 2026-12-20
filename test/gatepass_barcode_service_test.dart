@@ -40,6 +40,9 @@ void main() {
     });
 
     test('getGatepassTypes returns active gatepass types', () async {
+      // Migration 010 seeds default types; start from a known-empty table
+      // so the filtering behaviour is tested against exactly these rows.
+      await db.delete('gatepass_types');
       await db.insert('gatepass_types', {
         'code': 'DRP',
         'name': 'Dispatch',
@@ -60,6 +63,7 @@ void main() {
     });
 
     test('getGatepassTypes returns all types when activeOnly is false', () async {
+      await db.delete('gatepass_types');
       await db.insert('gatepass_types', {
         'code': 'DRP',
         'name': 'Dispatch',
@@ -76,6 +80,12 @@ void main() {
       final types = await service.getGatepassTypes(activeOnly: false);
 
       expect(types.length, 2);
+    });
+
+    test('migration 010 default types are seeded and usable', () async {
+      final types = await service.getGatepassTypes(activeOnly: true);
+      final codes = types.map((t) => t.code).toSet();
+      expect(codes, containsAll(['GATE-IN', 'GATE-OUT', 'SAMPLE', 'VEHICLE']));
     });
   });
 

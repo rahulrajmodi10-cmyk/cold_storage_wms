@@ -72,8 +72,18 @@ class SyncService {
   static const String keyLastSync = 'sync_last_at';
   static const String keyAutoSync = 'sync_auto';
 
-  /// Tables never synced (mirrors Migration 009 exclusions).
-  static const Set<String> excludedTables = {'sync_outbox', 'sync_guard', 'otps', 'settings', 'sqlite_sequence'};
+  /// Tables never synced (mirrors Migration 009 exclusions; `users` was
+  /// added by Migration 010 so password hashes and face embeddings never
+  /// leave the device).
+  static const Set<String> excludedTables = {
+    'sync_outbox',
+    'sync_guard',
+    'sync_id_map',
+    'otps',
+    'settings',
+    'users',
+    'sqlite_sequence',
+  };
 
   final StreamController<SyncStatus> _statusCtrl = StreamController<SyncStatus>.broadcast();
   Stream<SyncStatus> get statusStream => _statusCtrl.stream;
@@ -221,6 +231,58 @@ class SyncService {
   }
 
   // -------------------------------------------------------------------------
+  // Canonical remote keys (multi-device id collision handling)
+  //
+  // Integer auto-increment ids collide across devices: two phones can
+  // each create "inventory_item id=7" with different content. Every
+  // change therefore carries a canonical `remoteKey` ("originDevice:rowId")
+  // and a local `sync_id_map` remembers which local row belongs to which
+  // remote key. When a pulled row's id is already taken by a *different*
+  // local record (different created_at), the remote row is inserted under
+  // a fresh local id instead of overwriting anything.
+  // -------------------------------------------------------------------------
+
+  /// Canonical remote key for a local row: the mapped key if this row
+  /// originated remotely (and was remapped locally), else "me:localId".
+  Future<String> _remoteKeyFor(String entity, int localId, String myDeviceId) async {
+    try {
+      final rows = await db.query(
+        'sync_id_map',
+        columns: ['remote_key'],
+        where: 'entity = ? AND local_id = ?',
+        whereArgs: [entity, localId],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) return rows.first['remote_key'] as String;
+    } catch (_) {
+      // Table missing (legacy db without Migration 010): fall through.
+    }
+    return '$myDeviceId:$localId';
+  }
+
+  Future<int?> _mappedLocalId(DatabaseExecutor exec, String entity, String remoteKey) async {
+    try {
+      final rows = await exec.query(
+        'sync_id_map',
+        columns: ['local_id'],
+        where: 'entity = ? AND remote_key = ?',
+        whereArgs: [entity, remoteKey],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) return (rows.first['local_id'] as num).toInt();
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _saveMapping(Transaction txn, String entity, String remoteKey, int localId) async {
+    await txn.insert(
+      'sync_id_map',
+      {'entity': entity, 'remote_key': remoteKey, 'local_id': localId},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Push / pull
   // -------------------------------------------------------------------------
 
@@ -245,11 +307,15 @@ class SyncService {
 
       final uuid = '$myDeviceId:$outboxId';
       outboxIdByUuid[uuid] = outboxId;
+      // Canonical remote key: keeps the identity of rows that were
+      // created on another device and remapped to a local id here.
+      final remoteKey = await _remoteKeyFor(entity, entityId, myDeviceId);
       if (operation == 'D') {
         changes.add({
           'uuid': uuid,
           'entity': entity,
           'entityId': entityId,
+          'remoteKey': remoteKey,
           'operation': operation,
           'updatedAt': changedAt,
           'deleted': true,
@@ -263,6 +329,7 @@ class SyncService {
             'uuid': uuid,
             'entity': entity,
             'entityId': entityId,
+            'remoteKey': remoteKey,
             'operation': 'D',
             'updatedAt': changedAt,
             'deleted': true,
@@ -274,6 +341,7 @@ class SyncService {
             'uuid': uuid,
             'entity': entity,
             'entityId': entityId,
+            'remoteKey': remoteKey,
             'operation': operation,
             'updatedAt': updatedAt,
             'deleted': false,
@@ -349,17 +417,28 @@ class SyncService {
             final entityId = (raw['entityId'] as num).toInt();
             final updatedAt = (raw['updatedAt'] as num?)?.toInt() ?? 0;
             final deleted = raw['deleted'] == true;
-            final local = await txn.query(entity, where: 'id = ?', whereArgs: [entityId], limit: 1);
-            final localUpdated = local.isEmpty ? null : (local.first['updated_at'] as num?)?.toInt();
-            // Last-write-wins: skip strictly older incoming rows.
-            if (localUpdated != null && updatedAt < localUpdated) continue;
+            final remoteKey = (raw['remoteKey'] as String?)?.trim().isNotEmpty == true
+                ? raw['remoteKey'] as String
+                : '$origin:$entityId';
+
+            // Resolve the canonical remote key to a local row id.
+            final mappedId = await _mappedLocalId(txn, entity, remoteKey);
+
             if (deleted) {
-              if (local.isNotEmpty) {
-                await txn.delete(entity, where: 'id = ?', whereArgs: [entityId]);
+              if (mappedId != null) {
+                await txn.delete(entity, where: 'id = ?', whereArgs: [mappedId]);
+                await txn.delete('sync_id_map', where: 'entity = ? AND remote_key = ?', whereArgs: [entity, remoteKey]);
                 applied++;
               }
+              // Unmapped tombstones are ignored on purpose: a tombstone
+              // carries no created_at, so there is no way to prove the
+              // local row with this id is the deleted record — it may be
+              // an independently created row whose id merely collides.
+              // (Rows this device actually received always have a
+              // mapping, so genuine deletions still apply above.)
               continue;
             }
+
             final data = raw['data'] as Map<String, dynamic>;
             final decoded = _decodeRow(data);
             final cols = await _columnsOf(txn, entity);
@@ -367,9 +446,81 @@ class SyncService {
               for (final e in decoded.entries)
                 if (cols.contains(e.key)) e.key: e.value,
             };
-            if (!filtered.containsKey('id')) filtered['id'] = entityId;
-            await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
-            applied++;
+
+            if (mappedId != null) {
+              // Known remote row: last-write-wins onto the mapped local id.
+              final local = await txn.query(entity, where: 'id = ?', whereArgs: [mappedId], limit: 1);
+              if (local.isEmpty) {
+                // Mapped row was deleted locally: re-create it.
+                filtered['id'] = mappedId;
+                try {
+                  await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+                  applied++;
+                } catch (_) {
+                  // Business-key clash with another local row: skip rather
+                  // than wedge the whole pull batch.
+                }
+                continue;
+              }
+              final localUpdated = (local.first['updated_at'] as num?)?.toInt();
+              if (localUpdated != null && updatedAt < localUpdated) continue;
+              filtered['id'] = mappedId;
+              try {
+                await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+                applied++;
+              } catch (_) {}
+              continue;
+            }
+
+            final local = await txn.query(entity, where: 'id = ?', whereArgs: [entityId], limit: 1);
+            if (local.isEmpty) {
+              // Unknown row: take it under its remote id. REPLACE resolves
+              // any business-key clash (e.g. same SKU on two devices) in
+              // favour of the newer remote row instead of wedging the pull.
+              filtered['id'] = entityId;
+              try {
+                await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+                await _saveMapping(txn, entity, remoteKey, entityId);
+                applied++;
+              } catch (_) {}
+              continue;
+            }
+
+            // A local row already uses this id: same record or collision?
+            final localUpdated = (local.first['updated_at'] as num?)?.toInt();
+            if (localUpdated != null && updatedAt < localUpdated) continue; // LWW
+            final localCreated = (local.first['created_at'] as num?)?.toInt();
+            final remoteCreated = (data['created_at'] as num?)?.toInt();
+            final sameRecord = localCreated == null || remoteCreated == null || localCreated == remoteCreated;
+            if (sameRecord) {
+              filtered['id'] = entityId;
+              try {
+                await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+                await _saveMapping(txn, entity, remoteKey, entityId);
+                applied++;
+              } catch (_) {}
+            } else {
+              // ID collision: two devices created different rows with the
+              // same integer id. Keep both — insert the remote row under a
+              // fresh local id and remember the mapping so future updates
+              // still resolve to this row.
+              filtered.remove('id');
+              try {
+                final newId = await txn.insert(entity, filtered);
+                await _saveMapping(txn, entity, remoteKey, newId);
+                applied++;
+              } catch (_) {
+                // Business-key clash (same SKU/name on both devices): the
+                // rows are logically the same record — apply last-write-wins
+                // onto the existing id instead of dropping the change.
+                try {
+                  filtered['id'] = entityId;
+                  await txn.insert(entity, filtered, conflictAlgorithm: ConflictAlgorithm.replace);
+                  await _saveMapping(txn, entity, remoteKey, entityId);
+                  applied++;
+                } catch (_) {}
+              }
+            }
           }
         } finally {
           await txn.rawUpdate('UPDATE sync_guard SET suppressed = 0 WHERE id = 1');

@@ -16,6 +16,8 @@ import '../services/party_service.dart';
 import '../models/finance_models.dart';
 import '../models/inventory_item.dart';
 import '../models/stock_loan.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 final _money = NumberFormat('#,##0');
 final _dateFmt = DateFormat('dd MMM yyyy');
@@ -32,14 +34,38 @@ PartyService _partyService() =>
 Color _statusColor(String label) {
   switch (label) {
     case 'ACTIVE':
-      return const Color(0xFF059669);
+      return AppColors.success;
     case 'OVERDUE':
-      return const Color(0xFFDC2626);
+      return AppColors.danger;
     case 'LOW COVERAGE':
-      return const Color(0xFFD97706);
+      return AppColors.amber;
     default:
-      return const Color(0xFF64748B);
+      return AppColors.muted;
   }
+}
+
+Widget _loanStatusPill(String label) {
+  final color = _statusColor(label);
+  switch (label) {
+    case 'ACTIVE':
+    case 'OVERDUE':
+      return StatusPill.forStatus(label, compact: true);
+    default:
+      return StatusPill(label, color, icon: Icons.shield_outlined, compact: true);
+  }
+}
+
+Widget _inlineMeta(IconData icon, String text) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 14, color: AppColors.muted),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(text, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.slate)),
+      ),
+    ],
+  );
 }
 
 // =============================================================================
@@ -99,103 +125,127 @@ class _StockLoansScreenState extends State<StockLoansScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Loans Against Stock')),
+      backgroundColor: AppColors.frost,
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Loans Against Stock', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3)),
+            Text('Pledges, disbursements, repayments & coverage', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openNewLoan,
         icon: const Icon(Icons.add),
         label: const Text('New loan'),
       ),
-      body: FutureBuilder<List<StockLoanSummary>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                    const SizedBox(height: 12),
-                    Text('Could not load loans.\n${snapshot.error}', textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    ElevatedButton(onPressed: () => setState(_reload), child: const Text('Retry')),
-                  ],
+      body: AppBackground(
+        child: FutureBuilder<List<StockLoanSummary>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: 'Could not load loans',
+                message: '${snapshot.error}',
+                action: FilledButton.icon(
+                  onPressed: () => setState(_reload),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
                 ),
+              );
+            }
+            final all = snapshot.data ?? [];
+            final open = all.where((s) => !s.loan.isClosed).toList();
+            final principalOut = open.fold(0.0, (s, x) => s + x.outstandingPrincipal);
+            final totalOut = open.fold(0.0, (s, x) => s + x.outstandingTotal);
+            final interestOut = open.fold(0.0, (s, x) => s + x.interestPayable);
+            final overdueCount = open.where((s) => s.isOverdue).length;
+            final visible = all.where(_matches).toList();
+
+            return RefreshIndicator(
+              onRefresh: () async => setState(_reload),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                children: [
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final w = c.maxWidth;
+                      final cols = w >= 720 ? 4 : 2;
+                      final cardWidth = (w - (cols - 1) * 10) / cols;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          _statCard(cardWidth, 'Outstanding', _rs(totalOut), Icons.account_balance_outlined, AppColors.teal),
+                          _statCard(cardWidth, 'Principal', _rs(principalOut), Icons.payments_outlined, AppColors.indigo),
+                          _statCard(cardWidth, 'Interest due', _rs(interestOut), Icons.percent_rounded, AppColors.amber),
+                          _statCard(cardWidth, 'Open loans', '${open.length}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}', Icons.handshake_outlined, AppColors.cyan),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  SurfaceCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                    radius: 18,
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Search loan number or party…',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _query.isEmpty ? null : IconButton(onPressed: () => setState(() => _query = ''), icon: const Icon(Icons.close_rounded, size: 19)),
+                      ),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (visible.isEmpty)
+                    EmptyState(
+                      icon: Icons.handshake_outlined,
+                      title: 'No loans yet',
+                      message: 'Tap “New loan” to lend against a party’s stored stock.',
+                      action: FilledButton.icon(
+                        onPressed: _openNewLoan,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('New loan'),
+                      ),
+                    )
+                  else
+                    for (final s in visible)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _loanTile(s),
+                      ),
+                ],
               ),
             );
-          }
-          final all = snapshot.data ?? [];
-          final open = all.where((s) => !s.loan.isClosed).toList();
-          final principalOut = open.fold(0.0, (s, x) => s + x.outstandingPrincipal);
-          final totalOut = open.fold(0.0, (s, x) => s + x.outstandingTotal);
-          final interestOut = open.fold(0.0, (s, x) => s + x.interestPayable);
-          final overdueCount = open.where((s) => s.isOverdue).length;
-          final visible = all.where(_matches).toList();
-
-          return RefreshIndicator(
-            onRefresh: () async => setState(_reload),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: [
-                Row(
-                  children: [
-                    _statCard('Outstanding', _rs(totalOut), Icons.account_balance_outlined),
-                    const SizedBox(width: 8),
-                    _statCard('Principal', _rs(principalOut), Icons.payments_outlined),
-                    const SizedBox(width: 8),
-                    _statCard('Interest due', _rs(interestOut), Icons.percent),
-                    const SizedBox(width: 8),
-                    _statCard('Open loans', '${open.length}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}', Icons.handshake_outlined),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Search loan number or party…',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.isEmpty ? null : IconButton(onPressed: () => setState(() => _query = ''), icon: const Icon(Icons.clear)),
-                  ),
-                  onChanged: (v) => setState(() => _query = v),
-                ),
-                const SizedBox(height: 14),
-                if (visible.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.handshake_outlined, size: 56, color: Colors.grey),
-                        SizedBox(height: 12),
-                        Text('No loans yet.\nTap “New loan” to lend against a party’s stored stock.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-                      ],
-                    ),
-                  )
-                else
-                  for (final s in visible) _loanTile(s),
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
 
-  Widget _statCard(String label, String value, IconData icon) {
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          child: Column(
-            children: [
-              Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
-          ),
+  Widget _statCard(double width, String label, String value, IconData icon, Color color) {
+    return SizedBox(
+      width: width,
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(12),
+        radius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIconTile(icon, color, size: 34),
+            const SizedBox(height: 9),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.ink, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 1),
+            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
         ),
       ),
     );
@@ -204,38 +254,64 @@ class _StockLoansScreenState extends State<StockLoansScreen> {
   Widget _loanTile(StockLoanSummary s) {
     final loan = s.loan;
     final color = _statusColor(s.statusLabel);
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Icon(Icons.handshake_outlined, color: color),
-        ),
-        title: Text('${_partyName(loan.partyId)} • ${loan.loanNumber}'),
-        subtitle: Text(
-          'Principal ${_rs(loan.principalAmount)} @ ${loan.interestRatePercent}% • '
-          'due ${_fmtDate(loan.dueDate)}'
-          '${s.isOverdue ? ' (${s.daysOverdue}d overdue)' : ''}\n'
-          'Stock cover ${_rs(s.currentCollateralValue)} (${s.coverageRatio == double.infinity ? '—' : '${s.coverageRatio.toStringAsFixed(2)}×'})',
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(_rs(s.outstandingTotal), style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Chip(
-              label: Text(s.statusLabel, style: const TextStyle(fontSize: 10, color: Colors.white)),
-              backgroundColor: color,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => StockLoanDetailScreen(loanId: loan.id!)));
+        if (mounted) setState(_reload);
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconTile(Icons.handshake_outlined, color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_partyName(loan.partyId)} • ${loan.loanNumber}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.1),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _loanStatusPill(s.statusLabel),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Principal ${_rs(loan.principalAmount)} @ ${loan.interestRatePercent}% • '
+                  'due ${_fmtDate(loan.dueDate)}'
+                  '${s.isOverdue ? ' (${s.daysOverdue}d overdue)' : ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.4),
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Stock cover ${_rs(s.currentCollateralValue)} (${s.coverageRatio == double.infinity ? '—' : '${s.coverageRatio.toStringAsFixed(2)}×'})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.slate),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(_rs(s.outstandingTotal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.ink)),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
-        onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => StockLoanDetailScreen(loanId: loan.id!)));
-          if (mounted) setState(_reload);
-        },
+          ),
+        ],
       ),
     );
   }
@@ -401,129 +477,193 @@ class _NewStockLoanScreenState extends State<NewStockLoanScreen> {
     final lendable = assessed * (1 - margin / 100);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New loan against stock')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+      backgroundColor: AppColors.frost,
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<int>(
-              value: _partyId,
-              decoration: const InputDecoration(labelText: 'Party (borrower) *', border: OutlineInputBorder()),
-              items: [for (final p in _partyList) DropdownMenuItem(value: p.id, child: Text(p.name))],
-              onChanged: (v) {
-                setState(() => _partyId = v);
-                if (v != null) _loadStockFor(v);
-              },
-              validator: (v) => v == null ? 'Select a party' : null,
-            ),
-            const SizedBox(height: 16),
-            Text('Pledged stock', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            if (_partyId == null)
-              const Text('Select a party to see stock owned by them.', style: TextStyle(color: Colors.grey))
-            else if (_stockLoading)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
-            else if (_stock.isEmpty)
-              const Text('No stock owned by this party yet. In Inventory, edit a stock line and set its party first.', style: TextStyle(color: Colors.grey))
-            else
-              for (final line in _stock) _stockLineRow(line),
-            const SizedBox(height: 8),
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Assessed stock value: ${_rs(assessed)}\n'
-                  'Max lendable (${margin.toStringAsFixed(0)}% margin): ${_rs(lendable)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+            Text('New loan against stock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2)),
+            Text('Sanction and disburse against pledged stock', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ],
+        ),
+      ),
+      body: AppBackground(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              SurfaceCard(
+                padding: const EdgeInsets.all(16),
+                child: DropdownButtonFormField<int>(
+                  value: _partyId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Party (borrower) *', prefixIcon: Icon(Icons.person_outline_rounded, size: 19)),
+                  items: [for (final p in _partyList) DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis))],
+                  onChanged: (v) {
+                    setState(() => _partyId = v);
+                    if (v != null) _loadStockFor(v);
+                  },
+                  validator: (v) => v == null ? 'Select a party' : null,
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _principalC,
-              decoration: const InputDecoration(labelText: 'Principal amount (₹) *', border: OutlineInputBorder()),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                final n = double.tryParse((v ?? '').trim());
-                if (n == null || n <= 0) return 'Enter a valid amount';
-                if (assessed > 0 && n > lendable + 0.01) return 'Exceeds max lendable ${_rs(lendable)}';
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _ratePctC,
-                  decoration: const InputDecoration(labelText: 'Interest % p.a. *', border: OutlineInputBorder()),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: (v) => double.tryParse((v ?? '').trim()) == null ? 'Enter a rate' : null,
+              const SizedBox(height: 18),
+              const SectionHeader('Pledged stock', subtitle: 'Pick the items this party pledges as collateral'),
+              const SizedBox(height: 10),
+              if (_partyId == null)
+                const SurfaceCard(
+                  padding: EdgeInsets.all(14),
+                  radius: 16,
+                  child: Text('Select a party to see stock owned by them.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                )
+              else if (_stockLoading)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: CircularProgressIndicator()))
+              else if (_stock.isEmpty)
+                const SurfaceCard(
+                  padding: EdgeInsets.all(14),
+                  radius: 16,
+                  child: Text('No stock owned by this party yet. In Inventory, edit a stock line and set its party first.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                )
+              else
+                for (final line in _stock)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _stockLineRow(line),
+                  ),
+              const SizedBox(height: 6),
+              SurfaceCard(
+                padding: const EdgeInsets.all(14),
+                radius: 16,
+                color: AppColors.teal.withValues(alpha: 0.06),
+                border: Border.all(color: AppColors.teal.withValues(alpha: 0.18)),
+                child: Row(
+                  children: [
+                    const AppIconTile(Icons.inventory_2_outlined, AppColors.teal, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Assessed stock value: ${_rs(assessed)}\n'
+                        'Max lendable (${margin.toStringAsFixed(0)}% margin): ${_rs(lendable)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: AppColors.ink, height: 1.5),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _tenureC,
-                  decoration: const InputDecoration(labelText: 'Tenure (months) *', border: OutlineInputBorder()),
-                  keyboardType: TextInputType.number,
-                  validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
-                    return (n == null || n < 1) ? 'At least 1 month' : null;
+              const SizedBox(height: 18),
+              const SectionHeader('Loan terms', subtitle: 'Amount, interest, tenure and disbursement'),
+              const SizedBox(height: 10),
+              SurfaceCard(
+                padding: const EdgeInsets.all(16),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final w = c.maxWidth;
+                    final cols = w >= 640 ? 3 : (w >= 430 ? 2 : 1);
+                    final fieldWidth = (w - (cols - 1) * 12) / cols;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        SizedBox(
+                          width: w,
+                          child: TextFormField(
+                            controller: _principalC,
+                            decoration: const InputDecoration(labelText: 'Principal amount (₹) *', prefixIcon: Icon(Icons.payments_outlined, size: 19)),
+                            keyboardType: TextInputType.number,
+                            validator: (v) {
+                              final n = double.tryParse((v ?? '').trim());
+                              if (n == null || n <= 0) return 'Enter a valid amount';
+                              if (assessed > 0 && n > lendable + 0.01) return 'Exceeds max lendable ${_rs(lendable)}';
+                              return null;
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: fieldWidth,
+                          child: TextFormField(
+                            controller: _ratePctC,
+                            decoration: const InputDecoration(labelText: 'Interest % p.a. *', prefixIcon: Icon(Icons.percent_rounded, size: 19)),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            validator: (v) => double.tryParse((v ?? '').trim()) == null ? 'Enter a rate' : null,
+                          ),
+                        ),
+                        SizedBox(
+                          width: fieldWidth,
+                          child: TextFormField(
+                            controller: _tenureC,
+                            decoration: const InputDecoration(labelText: 'Tenure (months) *', prefixIcon: Icon(Icons.schedule_rounded, size: 19)),
+                            keyboardType: TextInputType.number,
+                            validator: (v) {
+                              final n = int.tryParse((v ?? '').trim());
+                              return (n == null || n < 1) ? 'At least 1 month' : null;
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: fieldWidth,
+                          child: TextFormField(
+                            controller: _marginC,
+                            decoration: const InputDecoration(labelText: 'Margin %', prefixIcon: Icon(Icons.shield_outlined, size: 19)),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        SizedBox(
+                          width: fieldWidth,
+                          child: InkWell(
+                            onTap: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _disburseDate,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) setState(() => _disburseDate = picked);
+                            },
+                            child: InputDecorator(
+                              decoration: const InputDecoration(labelText: 'Disbursement date'),
+                              child: Row(children: [const Icon(Icons.calendar_today_rounded, size: 17, color: AppColors.muted), const SizedBox(width: 8), Text(_dateFmt.format(_disburseDate))]),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: fieldWidth,
+                          child: DropdownButtonFormField<String>(
+                            value: _mode,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Disbursement mode', prefixIcon: Icon(Icons.account_balance_outlined, size: 19)),
+                            items: const [
+                              DropdownMenuItem(value: 'BANK', child: Text('Bank transfer')),
+                              DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                              DropdownMenuItem(value: 'UPI', child: Text('UPI')),
+                              DropdownMenuItem(value: 'CHEQUE', child: Text('Cheque')),
+                            ],
+                            onChanged: (v) => setState(() => _mode = v ?? 'BANK'),
+                          ),
+                        ),
+                        SizedBox(
+                          width: w,
+                          child: TextFormField(
+                            controller: _narrationC,
+                            decoration: const InputDecoration(labelText: 'Narration (optional)', prefixIcon: Icon(Icons.notes_rounded, size: 19)),
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _marginC,
-                  decoration: const InputDecoration(labelText: 'Margin %', border: OutlineInputBorder()),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (_) => setState(() {}),
-                ),
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Sanction & disburse loan',
+                icon: Icons.handshake_rounded,
+                loading: _saving,
+                onPressed: _saving ? null : _save,
               ),
-            ]),
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _disburseDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (picked != null) setState(() => _disburseDate = picked);
-              },
-              child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'Disbursement date', border: OutlineInputBorder()),
-                child: Row(children: [const Icon(Icons.calendar_today, size: 18), const SizedBox(width: 8), Text(_dateFmt.format(_disburseDate))]),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _mode,
-              decoration: const InputDecoration(labelText: 'Disbursement mode', border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'BANK', child: Text('Bank transfer')),
-                DropdownMenuItem(value: 'CASH', child: Text('Cash')),
-                DropdownMenuItem(value: 'UPI', child: Text('UPI')),
-                DropdownMenuItem(value: 'CHEQUE', child: Text('Cheque')),
-              ],
-              onChanged: (v) => setState(() => _mode = v ?? 'BANK'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _narrationC,
-              decoration: const InputDecoration(labelText: 'Narration (optional)', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Sanctioning…' : 'Sanction & disburse loan'),
-            ),
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );
@@ -532,53 +672,56 @@ class _NewStockLoanScreenState extends State<NewStockLoanScreen> {
   Widget _stockLineRow(PartyStockLine line) {
     final id = line.item.id!;
     final checked = _selected[id] == true;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          children: [
-            Checkbox(
-              value: checked && line.availableQty > 0,
-              onChanged: line.availableQty <= 0
-                  ? null
-                  : (v) => setState(() => _selected[id] = v ?? false),
+    return SurfaceCard(
+      padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+      radius: 16,
+      child: Row(
+        children: [
+          Checkbox(
+            value: checked && line.availableQty > 0,
+            onChanged: line.availableQty <= 0
+                ? null
+                : (v) => setState(() => _selected[id] = v ?? false),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(line.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink)),
+                const SizedBox(height: 2),
+                Text(
+                  '${line.item.sku} • available ${_qtyText(line.availableQty)} ${line.item.unit}'
+                  '${line.pledgedQty > 0 ? ' • pledged ${_qtyText(line.pledgedQty)}' : ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.35),
+                ),
+              ],
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(line.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(
-                    '${line.item.sku} • available ${_qtyText(line.availableQty)} ${line.item.unit}'
-                    '${line.pledgedQty > 0 ? ' • pledged ${_qtyText(line.pledgedQty)}' : ''}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 82,
+            child: TextField(
+              controller: _qtyC[id],
+              enabled: checked,
+              decoration: const InputDecoration(labelText: 'Qty', isDense: true),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+              onChanged: (_) => setState(() {}),
             ),
-            SizedBox(
-              width: 86,
-              child: TextField(
-                controller: _qtyC[id],
-                enabled: checked,
-                decoration: const InputDecoration(labelText: 'Qty', border: OutlineInputBorder(), isDense: true),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                onChanged: (_) => setState(() {}),
-              ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 100,
+            child: TextField(
+              controller: _rateC[id],
+              enabled: checked,
+              decoration: const InputDecoration(labelText: 'Rate ₹', isDense: true),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 104,
-              child: TextField(
-                controller: _rateC[id],
-                enabled: checked,
-                decoration: const InputDecoration(labelText: 'Rate ₹', border: OutlineInputBorder(), isDense: true),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -640,118 +783,171 @@ class _StockLoanDetailScreenState extends State<StockLoanDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Loan detail')),
-      body: FutureBuilder<StockLoanSummary>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(child: Text('Could not load loan.\n${snapshot.error ?? ''}', textAlign: TextAlign.center));
-          }
-          final s = snapshot.data!;
-          final loan = s.loan;
-          final color = _statusColor(s.statusLabel);
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: Padding(
+      backgroundColor: AppColors.frost,
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Loan detail', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2)),
+            Text('Coverage, collateral and transactions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ],
+        ),
+      ),
+      body: AppBackground(
+        child: FutureBuilder<StockLoanSummary>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: 'Could not load loan',
+                message: '${snapshot.error ?? ''}',
+                action: FilledButton.icon(
+                  onPressed: () => setState(_reload),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              );
+            }
+            final s = snapshot.data!;
+            final loan = s.loan;
+            final color = _statusColor(s.statusLabel);
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                SurfaceCard(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(
-                          child: Text(
-                            _partyName.isEmpty ? 'Party #${loan.partyId}' : _partyName,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppIconTile(Icons.handshake_outlined, color, size: 46),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _partyName.isEmpty ? 'Party #${loan.partyId}' : _partyName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${loan.loanNumber} • ${_rs(loan.principalAmount)} @ ${loan.interestRatePercent}% p.a. • ${loan.tenureMonths} months',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.4),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        Chip(label: Text(s.statusLabel, style: const TextStyle(color: Colors.white, fontSize: 11)), backgroundColor: color),
-                      ]),
-                      const SizedBox(height: 4),
-                      Text('${loan.loanNumber} • ${_rs(loan.principalAmount)} @ ${loan.interestRatePercent}% p.a. • ${loan.tenureMonths} months'),
-                      Text('Disbursed ${_fmtDate(loan.disbursementDate)} • Due ${_fmtDate(loan.dueDate)}'
-                          '${s.isOverdue ? ' (${s.daysOverdue} days overdue)' : ''}'),
-                      if (loan.narration != null && loan.narration!.isNotEmpty) Text(loan.narration!, style: const TextStyle(color: Colors.grey)),
+                          const SizedBox(width: 8),
+                          _loanStatusPill(s.statusLabel),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          _inlineMeta(
+                            Icons.event_outlined,
+                            'Disbursed ${_fmtDate(loan.disbursementDate)} • Due ${_fmtDate(loan.dueDate)}'
+                            '${s.isOverdue ? ' (${s.daysOverdue} days overdue)' : ''}',
+                          ),
+                          if (loan.narration != null && loan.narration!.isNotEmpty) _inlineMeta(Icons.notes_rounded, loan.narration!),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(children: [
-                _amountCard('Outstanding', _rs(s.outstandingTotal), Icons.account_balance_wallet_outlined),
-                const SizedBox(width: 8),
-                _amountCard('Principal due', _rs(s.outstandingPrincipal), Icons.payments_outlined),
-                const SizedBox(width: 8),
-                _amountCard('Interest due', _rs(s.interestPayable), Icons.percent),
-              ]),
-              const SizedBox(height: 6),
-              Text(
-                'Disbursed ${_rs(s.disbursedTotal)} • Principal repaid ${_rs(s.principalRepaid)} • '
-                'Interest paid ${_rs(s.interestPaid)} • Charges ${s.chargesTotal < 0 ? '-' : ''}${_rs(s.chargesTotal.abs())}',
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              _coverageCard(s),
-              const SizedBox(height: 16),
-              Text('Pledged stock', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              for (final c in s.collateral) _collateralTile(c),
-              const SizedBox(height: 16),
-              Text('Transactions', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              if (s.transactions.isEmpty) const Text('No transactions yet.', style: TextStyle(color: Colors.grey)),
-              for (final t in s.transactions) _txnTile(t),
-              if (!loan.isClosed) ...[
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: () => _recordRepayment(s),
-                  icon: const Icon(Icons.arrow_downward),
-                  label: const Text('Record repayment'),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _recordDisbursement(s),
-                      icon: const Icon(Icons.arrow_upward),
-                      label: const Text('Top-up disburse'),
-                    ),
-                  ),
+                  _amountCard('Outstanding', _rs(s.outstandingTotal), Icons.account_balance_wallet_outlined, AppColors.teal),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _addCharge(s),
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Add charge'),
-                    ),
-                  ),
+                  _amountCard('Principal due', _rs(s.outstandingPrincipal), Icons.payments_outlined, AppColors.indigo),
+                  const SizedBox(width: 8),
+                  _amountCard('Interest due', _rs(s.interestPayable), Icons.percent_rounded, AppColors.amber),
                 ]),
+                const SizedBox(height: 8),
+                Text(
+                  'Disbursed ${_rs(s.disbursedTotal)} • Principal repaid ${_rs(s.principalRepaid)} • '
+                  'Interest paid ${_rs(s.interestPaid)} • Charges ${s.chargesTotal < 0 ? '-' : ''}${_rs(s.chargesTotal.abs())}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.4),
+                ),
+                const SizedBox(height: 16),
+                _coverageCard(s),
+                const SizedBox(height: 18),
+                const SectionHeader('Pledged stock', subtitle: 'Items held as collateral for this loan'),
+                const SizedBox(height: 10),
+                for (final c in s.collateral) _collateralTile(c),
+                const SizedBox(height: 18),
+                const SectionHeader('Transactions', subtitle: 'Disbursements, repayments and charges'),
+                const SizedBox(height: 10),
+                if (s.transactions.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('No transactions yet.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  ),
+                for (final t in s.transactions) _txnTile(t),
+                if (!loan.isClosed) ...[
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () => _recordRepayment(s),
+                    icon: const Icon(Icons.arrow_downward_rounded),
+                    label: const Text('Record repayment'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _recordDisbursement(s),
+                        icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                        label: const Text('Top-up disburse'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _addCharge(s),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                        label: const Text('Add charge'),
+                      ),
+                    ),
+                  ]),
+                ],
+                const SizedBox(height: 24),
               ],
-              const SizedBox(height: 24),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _amountCard(String label, String value, IconData icon) {
+  Widget _amountCard(String label, String value, IconData icon, Color color) {
     return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          child: Column(
-            children: [
-              Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
-          ),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(11),
+        radius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIconTile(icon, color, size: 32),
+            const SizedBox(height: 8),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.ink, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 1),
+            Text(label, style: const TextStyle(fontSize: 10.5, color: AppColors.muted, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
         ),
       ),
     );
@@ -760,45 +956,64 @@ class _StockLoanDetailScreenState extends State<StockLoanDetailScreen> {
   Widget _coverageCard(StockLoanSummary s) {
     final ratio = s.coverageRatio;
     final barValue = ratio == double.infinity ? 1.0 : (ratio / (s.requiredCoverage * 1.5)).clamp(0.0, 1.0);
-    final barColor = s.needsMarginCall ? const Color(0xFFD97706) : const Color(0xFF059669);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              const Icon(Icons.shield_outlined),
-              const SizedBox(width: 8),
-              const Text('Collateral coverage', style: TextStyle(fontWeight: FontWeight.bold)),
-              const Spacer(),
-              Text(
-                ratio == double.infinity ? 'Fully repaid' : '${ratio.toStringAsFixed(2)}× (required ${s.requiredCoverage.toStringAsFixed(2)}×)',
-                style: TextStyle(fontWeight: FontWeight.bold, color: barColor),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(value: barValue, color: barColor, backgroundColor: barColor.withValues(alpha: 0.15), minHeight: 8, borderRadius: BorderRadius.circular(4)),
-            const SizedBox(height: 8),
-            Text('Current stock value ${_rs(s.currentCollateralValue)} vs outstanding ${_rs(s.outstandingTotal)} (margin ${s.loan.marginPercent.toStringAsFixed(0)}%)'),
-            if (s.needsMarginCall) ...[
-              const SizedBox(height: 8),
-              const Row(children: [
-                Icon(Icons.warning_amber, color: Color(0xFFD97706)),
+    final barColor = s.needsMarginCall ? AppColors.amber : AppColors.success;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const AppIconTile(Icons.shield_outlined, AppColors.teal, size: 36),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text('Collateral coverage', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.ink)),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              ratio == double.infinity ? 'Fully repaid' : '${ratio.toStringAsFixed(2)}× (required ${s.requiredCoverage.toStringAsFixed(2)}×)',
+              style: TextStyle(fontWeight: FontWeight.w800, color: barColor, fontSize: 11.5),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(value: barValue, color: barColor, backgroundColor: barColor.withValues(alpha: 0.15), minHeight: 8, borderRadius: BorderRadius.circular(4)),
+          const SizedBox(height: 10),
+          Text(
+            'Current stock value ${_rs(s.currentCollateralValue)} vs outstanding ${_rs(s.outstandingTotal)} (margin ${s.loan.marginPercent.toStringAsFixed(0)}%)',
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.4),
+          ),
+          if (s.needsMarginCall) ...[
+            const SizedBox(height: 10),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, color: AppColors.amber, size: 18),
                 SizedBox(width: 8),
-                Expanded(child: Text('Stock cover has fallen below the required margin. Ask the party to repay or deposit more stock.', style: TextStyle(color: Color(0xFF92400E)))),
-              ]),
-            ],
-            if (s.isOverdue) ...[
-              const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.error_outline, color: Color(0xFFDC2626)),
-                const SizedBox(width: 8),
-                Expanded(child: Text('This loan is ${s.daysOverdue} day(s) past its due date.', style: TextStyle(color: Colors.red.shade800))),
-              ]),
-            ],
+                Expanded(
+                  child: Text(
+                    'Stock cover has fallen below the required margin. Ask the party to repay or deposit more stock.',
+                    style: TextStyle(color: AppColors.amber, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
           ],
-        ),
+          if (s.isOverdue) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'This loan is ${s.daysOverdue} day(s) past its due date.',
+                    style: const TextStyle(color: AppColors.danger, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -807,13 +1022,24 @@ class _StockLoanDetailScreenState extends State<StockLoanDetailScreen> {
     final item = _items[c.inventoryItemId];
     final currentQty = item?.quantity.toDouble() ?? 0;
     final held = c.quantity < currentQty ? c.quantity : currentQty;
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.inventory_2_outlined),
-        title: Text(item?.name ?? 'Item #${c.inventoryItemId}'),
-        subtitle: Text(
-          'Pledged ${_qtyText(c.quantity)} ${item?.unit ?? ''} @ ${_rs(c.assessedRate)} = ${_rs(c.assessedValue)}\n'
-          'Now in stock: ${_qtyText(currentQty)} ${item?.unit ?? ''} (worth ${_rs(held * c.assessedRate)})',
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        radius: 16,
+        child: ListTile(
+          leading: const AppIconTile(Icons.inventory_2_outlined, AppColors.teal, size: 40),
+          title: Text(
+            item?.name ?? 'Item #${c.inventoryItemId}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+          subtitle: Text(
+            'Pledged ${_qtyText(c.quantity)} ${item?.unit ?? ''} @ ${_rs(c.assessedRate)} = ${_rs(c.assessedValue)}\n'
+            'Now in stock: ${_qtyText(currentQty)} ${item?.unit ?? ''} (worth ${_rs(held * c.assessedRate)})',
+            style: const TextStyle(fontSize: 11.5, height: 1.45, color: AppColors.muted),
+          ),
         ),
       ),
     );
@@ -821,20 +1047,33 @@ class _StockLoanDetailScreenState extends State<StockLoanDetailScreen> {
 
   Widget _txnTile(LoanTransaction t) {
     final (icon, color) = switch (t.type) {
-      LoanTransaction.typeDisbursement => (Icons.arrow_upward, const Color(0xFFDC2626)),
-      LoanTransaction.typeRepayment => (Icons.arrow_downward, const Color(0xFF059669)),
-      LoanTransaction.typeCharge => (Icons.receipt_long_outlined, const Color(0xFFD97706)),
-      _ => (Icons.volunteer_activism_outlined, const Color(0xFF64748B)),
+      LoanTransaction.typeDisbursement => (Icons.arrow_upward_rounded, AppColors.danger),
+      LoanTransaction.typeRepayment => (Icons.arrow_downward_rounded, AppColors.success),
+      LoanTransaction.typeCharge => (Icons.receipt_long_outlined, AppColors.amber),
+      _ => (Icons.volunteer_activism_outlined, AppColors.muted),
     };
     final split = t.type == LoanTransaction.typeRepayment
         ? ' • interest ${_rs(t.interestComponent)} + principal ${_rs(t.principalComponent)}'
         : '';
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icon, color: color, size: 18)),
-        title: Text('${t.type} • ${_rs(t.amount)}'),
-        subtitle: Text('${_fmtDate(t.txnDate)}${t.paymentMode != null ? ' • ${t.paymentMode}' : ''}${t.reference != null ? ' • ${t.reference}' : ''}$split'
-            '${t.narration != null && t.narration!.isNotEmpty ? '\n${t.narration}' : ''}'),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        radius: 16,
+        child: ListTile(
+          leading: AppIconTile(icon, color, size: 40),
+          title: Text(
+            '${t.type} • ${_rs(t.amount)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+          subtitle: Text(
+            '${_fmtDate(t.txnDate)}${t.paymentMode != null ? ' • ${t.paymentMode}' : ''}${t.reference != null ? ' • ${t.reference}' : ''}$split'
+            '${t.narration != null && t.narration!.isNotEmpty ? '\n${t.narration}' : ''}',
+            style: const TextStyle(fontSize: 11.5, height: 1.45, color: AppColors.muted),
+          ),
+        ),
       ),
     );
   }
@@ -976,7 +1215,7 @@ class _LoanActionDialogState extends State<_LoanActionDialog> {
             if (widget.hintOutstanding != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text('Outstanding: ${_rs(widget.hintOutstanding!)} (interest is settled first)', style: const TextStyle(color: Colors.grey)),
+                child: Text('Outstanding: ${_rs(widget.hintOutstanding!)} (interest is settled first)', style: const TextStyle(color: AppColors.muted)),
               ),
             TextField(
               controller: _amountC,

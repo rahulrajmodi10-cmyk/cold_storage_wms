@@ -10,6 +10,7 @@ import 'migration_006_schema_alignment.dart';
 import 'migration_007_storage_map.dart';
 import 'migration_008_stock_loans.dart';
 import 'migration_009_sync.dart';
+import 'migration_010_sync_hardening.dart';
 
 /// Migration registry - centralizes all database migrations
 /// Each migration has an up() and down() method for forward/backward compatibility
@@ -25,6 +26,7 @@ class MigrationRegistry {
     Migration(7, Migration007StorageMap.up, Migration007StorageMap.down),
     Migration(8, Migration008StockLoans.up, Migration008StockLoans.down),
     Migration(9, Migration009Sync.up, Migration009Sync.down),
+    Migration(10, Migration010SyncHardening.up, Migration010SyncHardening.down),
   ];
 
   /// Get all migrations

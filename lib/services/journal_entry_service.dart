@@ -136,8 +136,31 @@ class JournalEntryService extends BaseRepository<JournalEntry> {
     });
   }
 
+  /// Validate that [entryId] has lines and that debits equal credits.
+  /// Throws [StateError] for empty or unbalanced entries. Shared with
+  /// [FinanceService.postJournalEntry] so both posting paths enforce
+  /// double-entry bookkeeping.
+  static Future<void> validateBalanced(Transaction txn, int entryId) async {
+    final lineRows = await txn.query('journal_entry_lines', where: 'entry_id = ?', whereArgs: [entryId]);
+    if (lineRows.isEmpty) throw StateError('Journal entry has no lines and cannot be posted');
+    var totalDebit = 0.0;
+    var totalCredit = 0.0;
+    for (final line in lineRows) {
+      totalDebit += (line['debit'] as num?)?.toDouble() ?? 0;
+      totalCredit += (line['credit'] as num?)?.toDouble() ?? 0;
+    }
+    if ((totalDebit - totalCredit).abs() > 0.01) {
+      throw StateError(
+        'Unbalanced journal entry: Dr ${totalDebit.toStringAsFixed(2)} vs Cr ${totalCredit.toStringAsFixed(2)} — posting blocked',
+      );
+    }
+  }
+
   Future<int> postJournalEntry(int entryId, int postedBy, {int? userId}) async {
     return await transaction((txn) async {
+      // Double-entry rule: never post an entry whose debits and credits
+      // do not balance (or that has no lines at all).
+      await JournalEntryService.validateBalanced(txn, entryId);
       final count = await txn.update(tableName, {
         'status': 'POSTED',
         'posted_at': DateTime.now().millisecondsSinceEpoch,

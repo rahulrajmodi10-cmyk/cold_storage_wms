@@ -7,6 +7,8 @@ import '../services/shipment_service.dart';
 import '../services/freight_service.dart';
 import '../services/logistics_analytics_service.dart';
 import '../models/logistics_models.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class LogisticsDashboard extends StatefulWidget {
   final CarrierService carrierService;
@@ -104,48 +106,93 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('Logistics Dashboard'),
+        toolbarHeight: 66,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Logistics',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3),
+            ),
+            Text(
+              'Shipments, carriers, vehicles and freight analytics',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+            ),
+          ],
+        ),
         actions: [
-          DropdownButton<int>(
-            value: _selectedPeriod,
-            underline: Container(),
-            items: const [
-              DropdownMenuItem(value: 0, child: Text('This Month')),
-              DropdownMenuItem(value: 1, child: Text('Last Month')),
-              DropdownMenuItem(value: 2, child: Text('This Quarter')),
-              DropdownMenuItem(value: 3, child: Text('This Year')),
-            ],
-            onChanged: (value) {
-              setState(() => _selectedPeriod = value!);
-              _loadData();
-            },
-          ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadData),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildShipmentSummary(),
-                    const SizedBox(height: 16),
-                    _buildActiveShipments(),
-                    const SizedBox(height: 16),
-                    _buildVehicleStatus(),
-                    const SizedBox(height: 16),
-                    _buildCarrierPerformance(),
-                    const SizedBox(height: 16),
-                    _buildVehicleUtilization(),
+          Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.frost,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: _selectedPeriod,
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
+                  icon: const Icon(Icons.expand_more_rounded, size: 20, color: AppColors.muted),
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('This Month')),
+                    DropdownMenuItem(value: 1, child: Text('Last Month')),
+                    DropdownMenuItem(value: 2, child: Text('This Quarter')),
+                    DropdownMenuItem(value: 3, child: Text('This Year')),
                   ],
+                  onChanged: (value) {
+                    setState(() => _selectedPeriod = value!);
+                    _loadData();
+                  },
                 ),
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded, size: 21),
+            onPressed: _loadData,
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: AppBackground(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                color: AppColors.teal,
+                onRefresh: _loadData,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1180),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildShipmentSummary(),
+                          const SizedBox(height: 18),
+                          _buildActiveShipments(),
+                          const SizedBox(height: 18),
+                          _buildVehicleStatus(),
+                          const SizedBox(height: 18),
+                          _buildCarrierPerformance(),
+                          const SizedBox(height: 18),
+                          _buildVehicleUtilization(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 
@@ -161,104 +208,165 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Shipment Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SectionHeader('Shipment summary', subtitle: 'Key movement metrics for the selected period'),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: _buildStatCard('Total', total.toString(), Icons.local_shipping, Colors.blue)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildStatCard('Delivered', delivered.toString(), Icons.check_circle, Colors.green)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildStatCard('In Transit', inProgress.toString(), Icons.local_shipping, Colors.orange)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildStatCard('Cancelled', cancelled.toString(), Icons.cancel, Colors.red)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: _buildStatCard('Total Weight', '${totalWeight.toStringAsFixed(1)} kg', Icons.fitness_center, Colors.purple)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildStatCard('Total Volume', '${totalVolume.toStringAsFixed(1)} m³', Icons.crop_free, Colors.teal)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildStatCard('Total Freight', NumberFormat.currency(symbol: '₹').format(totalFreight), Icons.attach_money, Colors.green)),
-          ],
-        ),
+        _statGrid([
+          _buildStatCard('Total', total.toString(), Icons.local_shipping_rounded, AppColors.cyan),
+          _buildStatCard('Delivered', delivered.toString(), Icons.check_circle_rounded, AppColors.success),
+          _buildStatCard('In Transit', inProgress.toString(), Icons.local_shipping_rounded, AppColors.sky),
+          _buildStatCard('Cancelled', cancelled.toString(), Icons.cancel_rounded, AppColors.danger),
+        ]),
+        const SizedBox(height: 12),
+        _statGrid([
+          _buildStatCard('Total Weight', '${totalWeight.toStringAsFixed(1)} kg', Icons.fitness_center_rounded, AppColors.violet),
+          _buildStatCard('Total Volume', '${totalVolume.toStringAsFixed(1)} m³', Icons.crop_free_rounded, AppColors.teal),
+          _buildStatCard('Total Freight', NumberFormat.currency(symbol: '₹').format(totalFreight), Icons.attach_money_rounded, AppColors.success),
+        ]),
       ],
     );
   }
 
+  /// Lays [cards] out in a responsive grid: full count on wide screens,
+  /// two per row on phones, one per row on very narrow widths.
+  Widget _statGrid(List<Widget> cards) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final cols = w >= 860 ? cards.length : (w >= 520 ? 2 : 1);
+        final effective = cols < 1 ? 1 : (cols > cards.length ? cards.length : cols);
+        final rows = <Widget>[];
+        for (var i = 0; i < cards.length; i += effective) {
+          final end = (i + effective) > cards.length ? cards.length : (i + effective);
+          final chunk = cards.sublist(i, end);
+          final cw = (w - (chunk.length - 1) * 12) / chunk.length;
+          rows.add(
+            Row(
+              children: [
+                for (var j = 0; j < chunk.length; j++) ...[
+                  if (j > 0) const SizedBox(width: 12),
+                  SizedBox(width: cw, child: chunk[j]),
+                ],
+              ],
+            ),
+          );
+          if (end < cards.length) rows.add(const SizedBox(height: 12));
+        }
+        return Column(children: rows);
+      },
+    );
+  }
+
   Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
-            const SizedBox(height: 4),
-            Text(title, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-          ],
-        ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconTile(icon, color, size: 38),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: AppColors.ink),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildActiveShipments() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          'Active shipments',
+          subtitle: 'Loads currently moving through the network',
+          trailing: TextButton.icon(
+            onPressed: () {},
+            icon: const Icon(Icons.list_rounded, size: 17),
+            label: const Text('View All'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (_activeShipments.isEmpty)
+          const SurfaceCard(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: EmptyState(
+              icon: Icons.local_shipping_outlined,
+              title: 'No active shipments',
+              message: 'Shipments currently in transit will appear here as soon as they are dispatched.',
+            ),
+          )
+        else
+          SurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
               children: [
-                const Text('Active Shipments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                TextButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.list, size: 18),
-                  label: const Text('View All'),
-                ),
+                for (var i = 0; i < _activeShipments.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _shipmentRow(_activeShipments[i]),
+                ],
               ],
             ),
-            const SizedBox(height: 8),
-            if (_activeShipments.isEmpty)
-              const Center(child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text('No active shipments', style: TextStyle(color: Colors.grey)),
-              ))
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _activeShipments.length,
-                separatorBuilder: (_, __) => const Divider(),
-                itemBuilder: (context, index) {
-                  final s = _activeShipments[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: _getStatusColor(s.status).withValues(alpha: 0.2),
-                      child: Icon(Icons.local_shipping, color: _getStatusColor(s.status)),
+          ),
+      ],
+    );
+  }
+
+  Widget _shipmentRow(Shipment s) {
+    final color = _getStatusColor(s.status);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {},
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              AppIconTile(Icons.local_shipping_rounded, color, size: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.shipmentNumber,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink),
                     ),
-                    title: Text(s.shipmentNumber, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${s.originAddress} → ${s.destinationAddress}'),
-                        Text('Vehicle: ${s.vehicleId ?? 'N/A'} | Driver: ${s.driverName ?? 'N/A'}', style: const TextStyle(fontSize: 12)),
-                      ],
+                    const SizedBox(height: 3),
+                    Text(
+                      '${s.originAddress} → ${s.destinationAddress}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.slate),
                     ),
-                    trailing: Chip(
-                      label: Text(s.status, style: const TextStyle(fontSize: 10, color: Colors.white)),
-                      backgroundColor: _getStatusColor(s.status),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Vehicle: ${s.vehicleId ?? 'N/A'} | Driver: ${s.driverName ?? 'N/A'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
                     ),
-                    onTap: () {},
-                  );
-                },
+                  ],
+                ),
               ),
-          ],
+              const SizedBox(width: 8),
+              StatusPill(s.status.replaceAll('_', ' '), color, compact: true),
+            ],
+          ),
         ),
       ),
     );
@@ -266,12 +374,12 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'DELIVERED': return Colors.green;
-      case 'IN_TRANSIT': return Colors.blue;
-      case 'LOADED': return Colors.orange;
-      case 'ARRIVED': return Colors.purple;
-      case 'CANCELLED': return Colors.red;
-      default: return Colors.grey;
+      case 'DELIVERED': return AppColors.success;
+      case 'IN_TRANSIT': return AppColors.cyan;
+      case 'LOADED': return AppColors.amber;
+      case 'ARRIVED': return AppColors.indigo;
+      case 'CANCELLED': return AppColors.danger;
+      default: return AppColors.muted;
     }
   }
 
@@ -280,23 +388,21 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
     int inTransit = _vehicles.where((v) => v.status == 'IN_TRANSIT').length;
     int maintenance = _vehicles.where((v) => v.status == 'MAINTENANCE').length;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Vehicle Status', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _buildVehicleStatusItem('Available', available, Colors.green, Icons.check_circle)),
-                Expanded(child: _buildVehicleStatusItem('In Transit', inTransit, Colors.blue, Icons.local_shipping)),
-                Expanded(child: _buildVehicleStatusItem('Maintenance', maintenance, Colors.red, Icons.build)),
-              ],
-            ),
-          ],
-        ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('Vehicle status', subtitle: 'Fleet availability at a glance'),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: _buildVehicleStatusItem('Available', available, AppColors.success, Icons.check_circle_rounded)),
+              Expanded(child: _buildVehicleStatusItem('In Transit', inTransit, AppColors.cyan, Icons.local_shipping_rounded)),
+              Expanded(child: _buildVehicleStatusItem('Maintenance', maintenance, AppColors.danger, Icons.build_rounded)),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -304,82 +410,95 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
   Widget _buildVehicleStatusItem(String label, int count, Color color, IconData icon) {
     return Column(
       children: [
-        CircleAvatar(backgroundColor: color.withValues(alpha: 0.2), child: Icon(icon, color: color)),
+        AppIconTile(icon, color, size: 44),
         const SizedBox(height: 8),
-        Text(count.toString(), style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)),
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+        Text(
+          count.toString(),
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: color),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+        ),
       ],
     );
   }
 
   Widget _buildCarrierPerformance() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Carrier Performance', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Carrier')),
-                  DataColumn(label: Text('Shipments'), numeric: true),
-                  DataColumn(label: Text('Delivered'), numeric: true),
-                  DataColumn(label: Text('Cancelled'), numeric: true),
-                  DataColumn(label: Text('Avg Transit (hrs)'), numeric: true),
-                  DataColumn(label: Text('Freight'), numeric: true),
-                ],
-                rows: _carrierPerformance.map((c) => DataRow(cells: [
-                  DataCell(Text(c['carrier_name'] as String? ?? '')),
-                  DataCell(Text((c['total_shipments'] as int? ?? 0).toString())),
-                  DataCell(Text((c['delivered'] as int? ?? 0).toString(), style: const TextStyle(color: Colors.green))),
-                  DataCell(Text((c['cancelled'] as int? ?? 0).toString(), style: const TextStyle(color: Colors.red))),
-                  DataCell(Text((c['avg_transit_hours'] as double? ?? 0).toStringAsFixed(1))),
-                  DataCell(Text(NumberFormat.currency(symbol: '₹').format(c['total_freight'] as double? ?? 0))),
-                ])).toList(),
-              ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('Carrier performance', subtitle: 'Deliveries, cancellations and transit time per carrier'),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.slate),
+              headingRowHeight: 42,
+              dataRowMinHeight: 44,
+              dataRowMaxHeight: 52,
+              columns: const [
+                DataColumn(label: Text('Carrier')),
+                DataColumn(label: Text('Shipments'), numeric: true),
+                DataColumn(label: Text('Delivered'), numeric: true),
+                DataColumn(label: Text('Cancelled'), numeric: true),
+                DataColumn(label: Text('Avg Transit (hrs)'), numeric: true),
+                DataColumn(label: Text('Freight'), numeric: true),
+              ],
+              rows: _carrierPerformance.map((c) => DataRow(cells: [
+                DataCell(Text(c['carrier_name'] as String? ?? '', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink))),
+                DataCell(Text((c['total_shipments'] as int? ?? 0).toString(), style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+                DataCell(Text((c['delivered'] as int? ?? 0).toString(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success))),
+                DataCell(Text((c['cancelled'] as int? ?? 0).toString(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.danger))),
+                DataCell(Text((c['avg_transit_hours'] as double? ?? 0).toStringAsFixed(1), style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+                DataCell(Text(NumberFormat.currency(symbol: '₹').format(c['total_freight'] as double? ?? 0), style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+              ])).toList(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildVehicleUtilization() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Vehicle Utilization', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Vehicle')),
-                  DataColumn(label: Text('Type')),
-                  DataColumn(label: Text('Trips'), numeric: true),
-                  DataColumn(label: Text('Weight'), numeric: true),
-                  DataColumn(label: Text('Weight %'), numeric: true),
-                  DataColumn(label: Text('Volume %'), numeric: true),
-                ],
-                rows: _vehicleUtilization.map((v) => DataRow(cells: [
-                  DataCell(Text(v['registration_number'] as String? ?? '')),
-                  DataCell(Text(v['vehicle_type'] as String? ?? '')),
-                  DataCell(Text((v['trips'] as int? ?? 0).toString())),
-                  DataCell(Text('${(v['total_weight'] as double? ?? 0).toStringAsFixed(1)} kg')),
-                  DataCell(Text('${(v['avg_weight_utilization'] as double? ?? 0).toStringAsFixed(1)}%')),
-                  DataCell(Text('${(v['avg_volume_utilization'] as double? ?? 0).toStringAsFixed(1)}%')),
-                ])).toList(),
-              ),
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('Vehicle utilization', subtitle: 'Trip counts and load factors per vehicle'),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.slate),
+              headingRowHeight: 42,
+              dataRowMinHeight: 44,
+              dataRowMaxHeight: 52,
+              columns: const [
+                DataColumn(label: Text('Vehicle')),
+                DataColumn(label: Text('Type')),
+                DataColumn(label: Text('Trips'), numeric: true),
+                DataColumn(label: Text('Weight'), numeric: true),
+                DataColumn(label: Text('Weight %'), numeric: true),
+                DataColumn(label: Text('Volume %'), numeric: true),
+              ],
+              rows: _vehicleUtilization.map((v) => DataRow(cells: [
+                DataCell(Text(v['registration_number'] as String? ?? '', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink))),
+                DataCell(Text(v['vehicle_type'] as String? ?? '', style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+                DataCell(Text((v['trips'] as int? ?? 0).toString(), style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+                DataCell(Text('${(v['total_weight'] as double? ?? 0).toStringAsFixed(1)} kg', style: const TextStyle(fontSize: 12.5, color: AppColors.slate))),
+                DataCell(Text('${(v['avg_weight_utilization'] as double? ?? 0).toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.teal))),
+                DataCell(Text('${(v['avg_volume_utilization'] as double? ?? 0).toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.teal))),
+              ])).toList(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

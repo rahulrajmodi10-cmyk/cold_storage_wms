@@ -1,6 +1,6 @@
 name: cold_storage_wms
 description: Cold Storage Warehouse Management System with Accounts, Finance, Logistics, AI Camera, Gatepass & Barcode
-version: 1.0.0
+version: 1.3.0+3
 environment:
   sdk: '>=3.2.0 <4.0.0'
 
@@ -20,7 +20,12 @@ dependencies:
   # riverpod: ^2.5.1  # Alternative state management
 
   # Camera & AI
-  camera: ^0.11.4
+  # 0.12.x pulls camera_android_camerax 0.7.6+, which supports AGP 9's
+  # built-in Kotlin (0.6.x applies the removed kotlin-android plugin and
+  # fails the release build). No Dart code imports package:camera directly
+  # (counting uses RTSP/network cameras via CameraAIService), so the
+  # upgrade is Gradle-side only.
+  camera: ^0.12.2
   # Exact pin: image >=4.6 needs archive >=4.1 API (decodeLazy),
   # but pdf/flutter_local_notifications constrain archive <4.1 here.
   image: 4.5.4
@@ -39,7 +44,7 @@ dependencies:
   # Networking & Storage
   http: ^1.2.2
   dio: ^5.4.3+1
-  shared_preferences: ^2.2.3
+  shared_preferences: ^2.5.6
   hive: ^2.2.3
   hive_flutter: ^1.1.0
 
@@ -66,12 +71,11 @@ dependencies:
 
   # File Handling
   open_filex: ^5.0.0
-  share_plus: ^8.0.0
+  share_plus: ^13.3.1
   url_launcher: ^6.3.1
   mailer: ^6.1.2
 
   # Background Tasks
-  workmanager: ^0.7.0
   flutter_local_notifications: ^19.5.0
 
   # UI Components
@@ -99,6 +103,9 @@ dependency_overrides:
   flutter_plugin_android_lifecycle: 2.0.30
   # Override permission_handler_android to avoid AGP 9.0 requirement
   permission_handler_android: 13.0.1
+  # sqlite3 3.x removed package:sqlite3/open.dart, which sqflite_common_ffi
+  # 2.3.5 still imports. Pin the 2.x line until sqflite_common_ffi supports 3.x.
+  sqlite3: 2.9.4
 
 flutter:
   uses-material-design: true

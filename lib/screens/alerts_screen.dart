@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import '../services/audit_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class AlertsScreen extends StatefulWidget {
   final AuditService auditService;
@@ -46,16 +48,16 @@ class _AlertsScreenState extends State<AlertsScreen> {
   }
 
   Color _severityColor(String severity, bool unread) {
-    if (!unread) return Colors.grey;
+    if (!unread) return AppColors.muted;
     switch (severity.toLowerCase()) {
       case 'high':
       case 'critical':
-        return Colors.red;
+        return AppColors.danger;
       case 'medium':
       case 'warning':
-        return Colors.orange;
+        return AppColors.warning;
       default:
-        return Colors.blue;
+        return AppColors.cyan;
     }
   }
 
@@ -72,16 +74,35 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
           child: Row(
             children: [
-              const Expanded(child: Text('Alerts & notifications', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-              TextButton.icon(onPressed: () async { await widget.auditService.acknowledgeAllAlerts(); if (!mounted) return; setState(_loadAlerts); }, icon: const Icon(Icons.done_all, size: 18), label: const Text('Mark all read')),
-              IconButton(tooltip: 'Refresh', onPressed: () => setState(_loadAlerts), icon: const Icon(Icons.refresh)),
+              const Expanded(
+                child: Text(
+                  'Alerts & notifications',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  await widget.auditService.acknowledgeAllAlerts();
+                  if (!mounted) return;
+                  setState(_loadAlerts);
+                },
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: const Text('Mark all read'),
+              ),
+              IconButton(
+                tooltip: 'Refresh',
+                onPressed: () => setState(_loadAlerts),
+                icon: const Icon(Icons.refresh_rounded, size: 21),
+              ),
             ],
           ),
         ),
-          Padding(
+        Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Wrap(
             spacing: 8,
@@ -100,76 +121,132 @@ class _AlertsScreenState extends State<AlertsScreen> {
             ],
           ),
         ),
-          const Divider(height: 1),
-          Expanded(
-            child: FutureBuilder<List<AuditAlert>>(
-              future: _alertsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: Text('No alerts found'));
-                }
-                var alerts = snapshot.data!;
-                if (_unreadOnly) alerts = alerts.where((a) => !a.acknowledged).toList();
-                if (_typeFilter != 'ALL') {
-                  alerts = alerts.where((a) => a.action.toUpperCase().contains(_typeFilter)).toList();
-                }
-                if (alerts.isEmpty) {
-                  return const Center(child: Text('No alerts found'));
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: alerts.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final alert = alerts[index];
-                    final isUnread = !alert.acknowledged;
-                    final color = _severityColor(alert.severity, isUnread);
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        leading: Container(
-                          width: 40, height: 40,
-                          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                          child: Icon(_iconFor(alert.action), color: color),
-                        ),
-                        title: Text(
-                          alert.action.replaceAll('_', ' '),
-                          style: TextStyle(fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text('${alert.detail}\nSeverity: ${alert.severity} • ${_formatTimestamp(alert.timestamp)}'),
-                        ),
-                        isThreeLine: true,
-                        trailing: isUnread
-                            ? TextButton(
-                                onPressed: () async {
-                                  await widget.auditService.markAlertAcknowledged(alert.id);
-                                  if (!mounted) return;
-                                  setState(_loadAlerts);
-                                },
-                                child: const Text('Acknowledge'),
-                              )
-                            : const Icon(Icons.check_circle, color: Color(0xFF94A3B8)),
-                        onTap: isUnread
-                            ? () async {
-                                await widget.auditService.markAlertAcknowledged(alert.id);
-                                if (!mounted) return;
-                                setState(_loadAlerts);
-                              }
-                            : null,
-                      ),
-                    );
-                  },
+        const Divider(height: 1),
+        Expanded(
+          child: FutureBuilder<List<AuditAlert>>(
+            future: _alertsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (!snapshot.hasData) {
+                return const EmptyState(
+                  icon: Icons.notifications_off_rounded,
+                  title: 'No alerts found',
+                  message: 'Alerts could not be loaded right now. Pull to refresh or try again later.',
                 );
-              },
+              }
+              var alerts = snapshot.data!;
+              if (_unreadOnly) alerts = alerts.where((a) => !a.acknowledged).toList();
+              if (_typeFilter != 'ALL') {
+                alerts = alerts.where((a) => a.action.toUpperCase().contains(_typeFilter)).toList();
+              }
+              if (alerts.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: 'No alerts found',
+                  message: 'You are all caught up — new temperature, expiry and SLA alerts will appear here.',
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: alerts.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 10),
+                itemBuilder: (context, index) => _alertCard(alerts[index]),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _alertCard(AuditAlert alert) {
+    final isUnread = !alert.acknowledged;
+    final color = _severityColor(alert.severity, isUnread);
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      onTap: isUnread
+          ? () async {
+              await widget.auditService.markAlertAcknowledged(alert.id);
+              if (!mounted) return;
+              setState(_loadAlerts);
+            }
+          : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          AppIconTile(_iconFor(alert.action), color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (isUnread) ...[
+                      Container(
+                        width: 7,
+                        height: 7,
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                      ),
+                    ],
+                    Expanded(
+                      child: Text(
+                        alert.action.replaceAll('_', ' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600,
+                          color: isUnread ? AppColors.ink : AppColors.slate,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(alert.severity, color, compact: true),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  alert.detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.slate),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatTimestamp(alert.timestamp),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
+                ),
+              ],
             ),
           ),
-      ],
+          const SizedBox(width: 6),
+          isUnread
+              ? TextButton(
+                  onPressed: () async {
+                    await widget.auditService.markAlertAcknowledged(alert.id);
+                    if (!mounted) return;
+                    setState(_loadAlerts);
+                  },
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                  child: const Text('Acknowledge'),
+                )
+              : const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(Icons.check_circle_rounded, color: Color(0xFF94A3B8), size: 22),
+                ),
+        ],
+      ),
     );
   }
 }

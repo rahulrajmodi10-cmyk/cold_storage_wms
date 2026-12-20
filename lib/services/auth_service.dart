@@ -45,9 +45,43 @@ class AuthService {
     return true;
   }
 
+  /// Hash a password for storage in the users table.
+  /// Format: `iterations:saltBase64:hashBase64` with a fresh random salt.
+  static String hashPassword(String password, {int iterations = 10000}) {
+    final rnd = Random.secure();
+    final salt = List<int>.generate(16, (_) => rnd.nextInt(256));
+    final hash = _pbkdf2(utf8.encode(password), salt, iterations, 32);
+    return '$iterations:${base64Encode(salt)}:${base64Encode(hash)}';
+  }
+
+  /// Change a user's password after verifying the current one.
+  Future<void> changePassword(int userId, String currentPassword, String newPassword) async {
+    if (newPassword.length < 8) {
+      throw ArgumentError('New password must be at least 8 characters');
+    }
+    final user = await getUser(userId);
+    if (user == null) throw StateError('User not found');
+    final ok = await verifyPassword(currentPassword, user['password_hash'] as String);
+    if (!ok) throw StateError('Current password is incorrect');
+
+    await db.update(
+      'users',
+      {'password_hash': hashPassword(newPassword)},
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
+    await auditService.log(
+      action: 'change_password',
+      detail: 'Password changed for user $userId',
+      entityType: 'user',
+      entityId: userId,
+      userId: userId,
+    );
+  }
+
   /// PBKDF2 implementation using HMAC-SHA256
   /// Compatible with crypto 3.x which removed the pbkdf2 convenience function
-  List<int> _pbkdf2(
+  static List<int> _pbkdf2(
     List<int> passwordBytes,
     List<int> salt,
     int iterations,
@@ -82,7 +116,7 @@ class AuthService {
   }
 
   /// XOR two byte arrays
-  List<int> _xor(List<int> a, List<int> b) {
+  static List<int> _xor(List<int> a, List<int> b) {
     final result = <int>[];
     final len = a.length < b.length ? a.length : b.length;
     for (int i = 0; i < len; i++) {
@@ -92,7 +126,7 @@ class AuthService {
   }
 
   /// Convert integer to bytes (big-endian, 4 bytes)
-  List<int> _intToBytes(int value) {
+  static List<int> _intToBytes(int value) {
     return [
       (value >> 24) & 0xFF,
       (value >> 16) & 0xFF,

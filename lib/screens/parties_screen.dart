@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../services/finance_service.dart';
 import '../models/finance_models.dart';
 import '../utils/communication_helper.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 import 'party_form.dart';
 
 class PartiesScreen extends StatefulWidget {
@@ -47,97 +49,203 @@ class _PartiesScreenState extends State<PartiesScreen> {
     if (result == true) _loadParties();
   }
 
+  Color _typeColor(String type) {
+    switch (type) {
+      case 'VENDOR':
+        return AppColors.indigo;
+      case 'BOTH':
+        return AppColors.violet;
+      default:
+        return AppColors.teal;
+    }
+  }
+
+  IconData _typeIcon(String type) {
+    switch (type) {
+      case 'VENDOR':
+        return Icons.local_shipping_rounded;
+      case 'BOTH':
+        return Icons.swap_horiz_rounded;
+      default:
+        return Icons.storefront_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('Parties'),
+        toolbarHeight: 66,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Parties',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3),
+            ),
+            Text(
+              'Customers, vendors and trading partners',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () => _showPartyForm(),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton.filled(
+              tooltip: 'Add party',
+              onPressed: () => _showPartyForm(),
+              icon: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+            ),
           ),
         ],
       ),
-      body: Column(
+      body: AppBackground(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: SurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    radius: 20,
+                    child: DropdownButtonFormField<String?>(
+                      value: _filterType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Filter by Type',
+                        prefixIcon: Icon(Icons.filter_alt_outlined, size: 19),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      ),
+                      items: const [
+                        DropdownMenuItem<String?>(value: null, child: Text('All')),
+                        DropdownMenuItem<String?>(value: 'CUSTOMER', child: Text('Customer')),
+                        DropdownMenuItem<String?>(value: 'VENDOR', child: Text('Vendor')),
+                        DropdownMenuItem<String?>(value: 'BOTH', child: Text('Both')),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _filterType = v);
+                        _loadParties();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _parties.isEmpty
+                          ? EmptyState(
+                              icon: Icons.storefront_rounded,
+                              title: 'No parties found',
+                              message: _filterType == null
+                                  ? 'Add your first customer or vendor to start billing and tracking balances.'
+                                  : 'No parties match this filter. Try a different type or add a new party.',
+                              action: FilledButton.icon(
+                                onPressed: () => _showPartyForm(),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('Add party'),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              color: AppColors.teal,
+                              onRefresh: _loadParties,
+                              child: ListView.separated(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                                itemCount: _parties.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (context, i) => _partyCard(_parties[i]),
+                              ),
+                            ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _partyCard(Party p) {
+    final color = _typeColor(p.type);
+    final meta = [
+      if (p.phone != null && p.phone!.isNotEmpty) p.phone!,
+      if (p.city != null && p.city!.isNotEmpty) p.city!,
+    ].join(' • ');
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      onTap: () => _showPartyForm(p),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: DropdownButtonFormField<String?>(
-              value: _filterType,
-              decoration: const InputDecoration(
-                  labelText: 'Filter by Type', border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem<String?>(value: null, child: Text('All')),
-                DropdownMenuItem<String?>(value: 'CUSTOMER', child: Text('Customer')),
-                DropdownMenuItem<String?>(value: 'VENDOR', child: Text('Vendor')),
-                DropdownMenuItem<String?>(value: 'BOTH', child: Text('Both')),
+          AppIconTile(_typeIcon(p.type), color, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.1),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(p.type, color, compact: true),
+                  ],
+                ),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                  ),
+                ],
               ],
-              onChanged: (v) {
-                setState(() => _filterType = v);
-                _loadParties();
-              },
             ),
           ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _parties.isEmpty
-                    ? const Center(child: Text('No parties found'))
-                    : RefreshIndicator(
-                        onRefresh: _loadParties,
-                        child: ListView.separated(
-                          itemCount: _parties.length,
-                          separatorBuilder: (_, __) => const Divider(height: 0),
-                          itemBuilder: (context, i) {
-                            final p = _parties[i];
-                            return ListTile(
-                              leading: Icon(
-                                p.type == 'VENDOR'
-                                    ? Icons.local_shipping
-                                    : p.type == 'BOTH'
-                                        ? Icons.swap_horiz
-                                        : Icons.storefront,
-                              ),
-                              title: Text(p.name),
-                              subtitle: Text([
-                                p.type,
-                                if (p.phone != null && p.phone!.isNotEmpty)
-                                  p.phone!,
-                                if (p.city != null && p.city!.isNotEmpty) p.city!,
-                              ].join(' • ')),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (p.phone != null && p.phone!.isNotEmpty)
-                                    IconButton(
-                                      icon: const Icon(Icons.chat, color: Colors.green),
-                                      tooltip: 'WhatsApp',
-                                      onPressed: () => CommunicationHelper.openWhatsApp(
-                                        phone: p.phone!,
-                                        message: 'Hello ${p.name},',
-                                      ),
-                                    ),
-                                  if (p.email != null && p.email!.isNotEmpty)
-                                    IconButton(
-                                      icon: const Icon(Icons.email_outlined),
-                                      tooltip: 'Email',
-                                      onPressed: () => CommunicationHelper.sendEmail(
-                                        to: p.email!,
-                                        subject: 'Message for ${p.name}',
-                                      ),
-                                    ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit),
-                                    onPressed: () => _showPartyForm(p),
-                                  ),
-                                ],
-                              ),
-                              onTap: () => _showPartyForm(p),
-                            );
-                          },
-                        ),
-                      ),
+          const SizedBox(width: 4),
+          if (p.phone != null && p.phone!.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.chat_rounded, color: AppColors.success, size: 20),
+              tooltip: 'WhatsApp',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => CommunicationHelper.openWhatsApp(
+                phone: p.phone!,
+                message: 'Hello ${p.name},',
+              ),
+            ),
+          if (p.email != null && p.email!.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.email_outlined, color: AppColors.cyan, size: 20),
+              tooltip: 'Email',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => CommunicationHelper.sendEmail(
+                to: p.email!,
+                subject: 'Message for ${p.name}',
+              ),
+            ),
+          IconButton(
+            icon: const Icon(Icons.edit_rounded, color: AppColors.muted, size: 19),
+            tooltip: 'Edit party',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _showPartyForm(p),
           ),
         ],
       ),

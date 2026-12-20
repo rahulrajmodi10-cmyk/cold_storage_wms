@@ -138,6 +138,8 @@ void main() {
     test('post journal entry', () async {
       final cashAccount = ChartOfAccount(code: '1000', name: 'Cash', type: 'ASSET');
       final assetAccountId = await service.createAccount(cashAccount);
+      final salesAccount = ChartOfAccount(code: '4000', name: 'Sales', type: 'REVENUE');
+      final salesAccountId = await service.createAccount(salesAccount);
 
       final entry = JournalEntry(
         entryNumber: 'JE003',
@@ -146,16 +148,55 @@ void main() {
       );
       final entryId = await service.createJournalEntry(entry);
 
-      // Add a line
+      // Balanced lines: Dr Cash / Cr Sales
       await service.addJournalEntryLine(JournalEntryLine(
         entryId: entryId,
         accountId: assetAccountId,
         debit: 1000.0,
       ));
+      await service.addJournalEntryLine(JournalEntryLine(
+        entryId: entryId,
+        accountId: salesAccountId,
+        credit: 1000.0,
+      ));
 
       // Post the entry
       final postedId = await service.postJournalEntry(entryId, 1);
       expect(postedId, entryId);
+    });
+
+    test('post journal entry rejects unbalanced and empty entries', () async {
+      final cashAccount = ChartOfAccount(code: '1000', name: 'Cash', type: 'ASSET');
+      final assetAccountId = await service.createAccount(cashAccount);
+
+      // Empty entry cannot be posted.
+      final emptyEntry = JournalEntry(
+        entryNumber: 'JE-EMPTY',
+        entryDate: DateTime.now().millisecondsSinceEpoch,
+        narration: 'No lines',
+      );
+      final emptyId = await service.createJournalEntry(emptyEntry);
+      await expectLater(
+        service.postJournalEntry(emptyId, 1),
+        throwsStateError,
+      );
+
+      // Unbalanced entry (debit only) cannot be posted.
+      final entry = JournalEntry(
+        entryNumber: 'JE-UNBALANCED',
+        entryDate: DateTime.now().millisecondsSinceEpoch,
+        narration: 'Debit only',
+      );
+      final entryId = await service.createJournalEntry(entry);
+      await service.addJournalEntryLine(JournalEntryLine(
+        entryId: entryId,
+        accountId: assetAccountId,
+        debit: 500.0,
+      ));
+      await expectLater(
+        service.postJournalEntry(entryId, 1),
+        throwsA(isA<StateError>().having((e) => e.toString(), 'message', contains('Unbalanced'))),
+      );
     });
   });
 

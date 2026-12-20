@@ -8,7 +8,8 @@
 //
 // Run:  dart pub get && dart run bin/server.dart
 // Env:  SYNC_PORT (8080), SYNC_DB (server.db),
-//       SYNC_ADMIN_USER (admin), SYNC_ADMIN_PASSWORD (admin123) <- change me
+//       SYNC_ADMIN_USER (admin), SYNC_ADMIN_PASSWORD (required — the old
+//       default "admin123" only starts when SYNC_ALLOW_DEFAULT_PASSWORD=1)
 
 import 'dart:async';
 import 'dart:convert';
@@ -115,35 +116,43 @@ Future<Response> _handlePush(Request request, _Device device) async {
       final uuid = change['uuid'] as String? ?? '';
       final entity = change['entity'] as String;
       final entityId = (change['entityId'] as num).toInt();
+      // Canonical remote key: "originDevice:rowId" of the device that
+      // created the row. Clients that remapped a colliding id locally
+      // keep pushing the original key, so every device agrees on row
+      // identity even when auto-increment ids collide across devices.
+      final remoteKey = (change['remoteKey'] as String?)?.trim().isNotEmpty == true
+          ? change['remoteKey'] as String
+          : '${device.deviceId}:$entityId';
       final updatedAt = (change['updatedAt'] as num?)?.toInt() ?? now;
       final deleted = change['deleted'] == true;
       final dataJson = change['data'] == null ? null : jsonEncode(change['data']);
 
       final existing = db.select(
-        'SELECT updated_at FROM synced_rows WHERE entity = ? AND entity_id = ?',
-        [entity, entityId],
+        'SELECT updated_at FROM synced_rows WHERE entity = ? AND remote_key = ?',
+        [entity, remoteKey],
       );
       if (existing.isNotEmpty && updatedAt < (existing.first['updated_at'] as num).toInt()) {
         results.add({'uuid': uuid, 'accepted': false});
         continue;
       }
       db.execute(
-        'INSERT INTO synced_rows(entity, entity_id, updated_at, deleted, data_json) VALUES (?, ?, ?, ?, ?) '
-        'ON CONFLICT(entity, entity_id) DO UPDATE SET updated_at = excluded.updated_at, '
+        'INSERT INTO synced_rows(entity, remote_key, updated_at, deleted, data_json) VALUES (?, ?, ?, ?, ?) '
+        'ON CONFLICT(entity, remote_key) DO UPDATE SET updated_at = excluded.updated_at, '
         'deleted = excluded.deleted, data_json = excluded.data_json',
-        [entity, entityId, updatedAt, deleted ? 1 : 0, dataJson],
+        [entity, remoteKey, updatedAt, deleted ? 1 : 0, dataJson],
       );
       final seqRows = db.select("SELECT value FROM meta WHERE key = 'seq'");
       final seq = ((seqRows.first['value'] as num).toInt()) + 1;
       db.execute("UPDATE meta SET value = ? WHERE key = 'seq'", [seq]);
       db.execute(
-        'INSERT INTO sync_log(seq, uuid, entity, entity_id, operation, updated_at, deleted, data_json, origin_device, created_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO sync_log(seq, uuid, entity, entity_id, remote_key, operation, updated_at, deleted, data_json, origin_device, created_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           seq,
           uuid,
           entity,
           entityId,
+          remoteKey,
           (change['operation'] as String?) ?? (deleted ? 'D' : 'U'),
           updatedAt,
           deleted ? 1 : 0,
@@ -171,7 +180,7 @@ Future<Response> _handlePull(Request request, _Device device) async {
   final timeoutSec = (int.tryParse(request.url.queryParameters['timeout'] ?? '') ?? 0).clamp(0, 30);
 
   List<Row> fetch() => db.select(
-        'SELECT seq, uuid, entity, entity_id, operation, updated_at, deleted, data_json, origin_device '
+        'SELECT seq, uuid, entity, entity_id, remote_key, operation, updated_at, deleted, data_json, origin_device '
         'FROM sync_log WHERE seq > ? ORDER BY seq ASC LIMIT 500',
         [since],
       );
@@ -196,6 +205,7 @@ Future<Response> _handlePull(Request request, _Device device) async {
         'uuid': r['uuid'],
         'entity': r['entity'],
         'entityId': (r['entity_id'] as num).toInt(),
+        'remoteKey': r['remote_key'] ?? '${r['origin_device']}:${r['entity_id']}',
         'operation': r['operation'],
         'updatedAt': (r['updated_at'] as num).toInt(),
         'deleted': (r['deleted'] as num).toInt() == 1,
@@ -261,6 +271,15 @@ Future<Response> _handle(Request request) async {
 }
 
 void main() async {
+  // Security: refuse to run with the well-known default password unless
+  // the operator explicitly opts in. Set SYNC_ADMIN_PASSWORD to a strong
+  // secret (or SYNC_ALLOW_DEFAULT_PASSWORD=1 for local experiments).
+  if (_adminPassword == 'admin123' && Platform.environment['SYNC_ALLOW_DEFAULT_PASSWORD'] != '1') {
+    stderr.writeln('ERROR: SYNC_ADMIN_PASSWORD is not set (refusing to start with the default "admin123").');
+    stderr.writeln('Set a strong SYNC_ADMIN_PASSWORD, or SYNC_ALLOW_DEFAULT_PASSWORD=1 to override for local testing.');
+    exit(1);
+  }
+
   db = sqlite3.open(_dbPath);
   db.execute('''
     CREATE TABLE IF NOT EXISTS devices (
@@ -275,11 +294,11 @@ void main() async {
   db.execute('''
     CREATE TABLE IF NOT EXISTS synced_rows (
       entity TEXT,
-      entity_id INTEGER,
+      remote_key TEXT,
       updated_at INTEGER,
       deleted INTEGER DEFAULT 0,
       data_json TEXT,
-      PRIMARY KEY (entity, entity_id)
+      PRIMARY KEY (entity, remote_key)
     )
   ''');
   db.execute('''
@@ -288,6 +307,7 @@ void main() async {
       uuid TEXT,
       entity TEXT,
       entity_id INTEGER,
+      remote_key TEXT,
       operation TEXT,
       updated_at INTEGER,
       deleted INTEGER DEFAULT 0,
@@ -299,12 +319,42 @@ void main() async {
   db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER)");
   db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES('seq', 0)");
 
+  // In-place migration for servers created before remote_key existed:
+  // rebuild synced_rows keyed by (entity, remote_key) and add the column
+  // to sync_log. Legacy rows keep their entity_id as the key fallback.
+  final syncedCols = db.select('PRAGMA table_info(synced_rows)');
+  if (syncedCols.any((c) => c['name'] == 'entity_id')) {
+    db.execute('''
+      CREATE TABLE synced_rows_v2 (
+        entity TEXT,
+        remote_key TEXT,
+        updated_at INTEGER,
+        deleted INTEGER DEFAULT 0,
+        data_json TEXT,
+        PRIMARY KEY (entity, remote_key)
+      )
+    ''');
+    db.execute('''
+      INSERT INTO synced_rows_v2(entity, remote_key, updated_at, deleted, data_json)
+      SELECT entity, 'legacy:' || CAST(entity_id AS TEXT), updated_at, deleted, data_json FROM synced_rows
+    ''');
+    db.execute('DROP TABLE synced_rows');
+    db.execute('ALTER TABLE synced_rows_v2 RENAME TO synced_rows');
+    stdout.writeln('Migrated synced_rows to remote_key schema.');
+  }
+  final logCols = db.select('PRAGMA table_info(sync_log)');
+  if (!logCols.any((c) => c['name'] == 'remote_key')) {
+    db.execute('ALTER TABLE sync_log ADD COLUMN remote_key TEXT');
+    db.execute("UPDATE sync_log SET remote_key = origin_device || ':' || CAST(entity_id AS TEXT) WHERE remote_key IS NULL");
+    stdout.writeln('Migrated sync_log to remote_key schema.');
+  }
+
   final handler = const Pipeline().addMiddleware(logRequests()).addHandler(_handle);
   final server = await shelf_io.serve(handler, InternetAddress.anyIPv4, _port);
   stdout.writeln('Cold Storage WMS sync server listening on port ${server.port}');
   stdout.writeln('Database: $_dbPath');
   stdout.writeln('Health check: http://<this-pc-ip>:$_port/health');
   if (_adminPassword == 'admin123') {
-    stdout.writeln('WARNING: SYNC_ADMIN_PASSWORD is the default "admin123" — set a strong password via env var.');
+    stdout.writeln('WARNING: running with the default password (explicit opt-in) — do not expose this server.');
   }
 }

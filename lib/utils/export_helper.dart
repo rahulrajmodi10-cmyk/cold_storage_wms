@@ -46,7 +46,7 @@ class ExportHelper {
   }
 
   static Future<void> shareFile(File file, {String? subject, String? text}) async {
-    await Share.shareXFiles([XFile(file.path)], subject: subject, text: text ?? subject);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: subject, text: text ?? subject));
   }
 
   static String _csv(dynamic v) {

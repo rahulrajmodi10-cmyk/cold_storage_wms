@@ -7,16 +7,21 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../constants/app_version.dart';
 import '../utils/communication_helper.dart';
 import '../models/gatepass_barcode_models.dart';
 import '../models/camera_ai_models.dart';
 import '../services/printer_config_service.dart';
 import '../services/sync_service.dart';
+import '../services/update_service.dart';
+import '../services/auth_service.dart';
 import '../service_locator.dart';
 import '../services/camera_ai_service.dart';
 import '../services/bluetooth_print_service.dart';
 import '../utils/bluetooth_printer_dialog.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Database db;
@@ -50,6 +55,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _syncDeviceC = TextEditingController();
   final _syncUserC = TextEditingController();
   final _syncPassC = TextEditingController();
+  final _curPassC = TextEditingController();
+  final _newPassC = TextEditingController();
+  final _confPassC = TextEditingController();
+  bool _passBusy = false;
   bool _syncAuto = true;
   bool _syncBusy = false;
   String _syncStatus = 'Not configured';
@@ -59,6 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _notifyExpiry = true;
   bool _notifySla = true;
   bool _loading = true;
+  bool _updateBusy = false;
+  UpdateCheckResult? _updateResult;
   String? _msg;
 
   @override
@@ -105,8 +116,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  SyncService _resolveSyncService() =>
-      getIt.isRegistered<SyncService>() ? getIt<SyncService>() : SyncService(widget.db);
+  SyncService _resolveSyncService() => getIt.isRegistered<SyncService>()
+      ? getIt<SyncService>()
+      : SyncService(widget.db);
 
   String _fmtSyncTime(DateTime t) =>
       '${t.day}/${t.month}/${t.year} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -118,11 +130,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         serverUrl: _syncUrlC.text.trim(),
         username: _syncUserC.text.trim(),
         password: _syncPassC.text,
-        deviceName: _syncDeviceC.text.trim().isEmpty ? null : _syncDeviceC.text.trim(),
+        deviceName:
+            _syncDeviceC.text.trim().isEmpty ? null : _syncDeviceC.text.trim(),
       );
       await _resolveSyncService().startAutoSync();
       if (!mounted) return;
-      setState(() { _syncStatus = 'Logged in to sync server'; _msg = 'Device logged in. Tap Sync now.'; });
+      setState(() {
+        _syncStatus = 'Logged in to sync server';
+        _msg = 'Device logged in. Tap Sync now.';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _msg = 'Sync login failed: $e');
@@ -183,30 +199,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final out = File(p.join(dir.path, 'wms_backup.db'));
       final bytes = await File(dbPath).readAsBytes();
       await out.writeAsBytes(bytes, flush: true);
-      setState(() => _msg = 'Backup saved: ${out.path}');
-      await CommunicationHelper.shareText('WMS DB backup: ${out.path}', subject: 'WMS DB Backup');
+
+      // Sanitize secrets from the backup copy before it can be shared:
+      // credentials, biometrics and OTPs never leave the device. A
+      // restored backup re-seeds a fresh default admin on first launch
+      // (with a forced password change), so business data survives
+      // without carrying account secrets around.
+      final copy = await openDatabase(out.path);
+      try {
+        await copy.delete('otps');
+        await copy.delete('face_embeddings');
+        await copy.delete('users');
+      } finally {
+        await copy.close();
+      }
+
+      setState(() =>
+          _msg = 'Sanitized backup saved: ${out.path} (credentials removed)');
+      await CommunicationHelper.shareText('WMS DB backup: ${out.path}',
+          subject: 'WMS DB Backup');
     } catch (e) {
       setState(() => _msg = 'Backup failed: $e');
     }
   }
 
   Future<void> _restoreInfo() async {
-    setState(() => _msg = 'To restore: replace the app DB file (wms.db) with a backup copy while the app is closed. Automated in-place restore is disabled to avoid data corruption.');
+    setState(() => _msg =
+        'To restore: replace the app DB file (wms.db) with a backup copy while the app is closed. Automated in-place restore is disabled to avoid data corruption.');
   }
 
   Future<void> _savePrinterConfig() async {
     try {
       final svc = PrinterConfigService(widget.db);
       final existing = await svc.getPrinterConfigs(activeOnly: false);
-      final match = existing.where((p) => p.name == _printerName.text.trim()).toList();
+      final match =
+          existing.where((p) => p.name == _printerName.text.trim()).toList();
       final cfg = PrinterConfig(
         id: match.isNotEmpty ? match.first.id : null,
-        name: _printerName.text.trim().isEmpty ? 'WiFi Printer' : _printerName.text.trim(),
-        printerType: _printerType.text.trim().isEmpty ? 'GENERIC' : _printerType.text.trim(),
+        name: _printerName.text.trim().isEmpty
+            ? 'WiFi Printer'
+            : _printerName.text.trim(),
+        printerType: _printerType.text.trim().isEmpty
+            ? 'GENERIC'
+            : _printerType.text.trim(),
         connectionType: _printerConn,
-        ipAddress: _printerIp.text.trim().isEmpty ? null : _printerIp.text.trim(),
+        ipAddress:
+            _printerIp.text.trim().isEmpty ? null : _printerIp.text.trim(),
         port: int.tryParse(_printerPort.text.trim()),
-        bluetoothMac: _printerBt.text.trim().isEmpty ? null : _printerBt.text.trim(),
+        bluetoothMac:
+            _printerBt.text.trim().isEmpty ? null : _printerBt.text.trim(),
         isDefault: 1,
         isActive: 1,
       );
@@ -225,9 +266,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _testWifiPrinter() async {
     final ip = _printerIp.text.trim();
     final port = int.tryParse(_printerPort.text.trim()) ?? 9100;
-    if (ip.isEmpty) { setState(() => _msg = 'Enter printer IP first.'); return; }
+    if (ip.isEmpty) {
+      setState(() => _msg = 'Enter printer IP first.');
+      return;
+    }
     try {
-      final socket = await Socket.connect(ip, port, timeout: const Duration(seconds: 4));
+      final socket =
+          await Socket.connect(ip, port, timeout: const Duration(seconds: 4));
       // Simple ESC/POS text + line feed; harmless for most raw TCP printers.
       socket.add([0x1B, 0x40]); // init
       socket.add('WMS test print\n\n'.codeUnits);
@@ -260,7 +305,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         paper: PaperSize.mm58,
       );
       await bt.printBytes(bytes);
-      setState(() => _msg = 'Bluetooth test print sent to ${device.name} (${device.mac}).');
+      setState(() => _msg =
+          'Bluetooth test print sent to ${device.name} (${device.mac}).');
     } catch (e) {
       setState(() => _msg = 'Bluetooth print failed: $e');
     }
@@ -270,11 +316,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final svc = CameraAIService(widget.db);
       final cams = await svc.getCameras();
-      final name = _sensorName.text.trim().isEmpty ? 'WiFi Camera' : 'WiFi Camera (${_cameraIp.text.trim()})';
+      final name = _sensorName.text.trim().isEmpty
+          ? 'WiFi Camera'
+          : 'WiFi Camera (${_cameraIp.text.trim()})';
       final ip = _cameraIp.text.trim();
       final port = int.tryParse(_cameraPort.text.trim()) ?? 554;
-      final rtsp = _cameraRtsp.text.trim().isNotEmpty ? _cameraRtsp.text.trim() : (ip.isNotEmpty ? 'rtsp://$ip:$port/stream1' : null);
-      final code = 'CAM-${ip.replaceAll('.', '-').isEmpty ? 'WIFI' : ip.replaceAll('.', '-')}';
+      final rtsp = _cameraRtsp.text.trim().isNotEmpty
+          ? _cameraRtsp.text.trim()
+          : (ip.isNotEmpty ? 'rtsp://$ip:$port/stream1' : null);
+      final code =
+          'CAM-${ip.replaceAll('.', '-').isEmpty ? 'WIFI' : ip.replaceAll('.', '-')}';
       final existing = cams.where((c) => c.code == code).toList();
       final cam = CameraDevice(
         id: existing.isNotEmpty ? existing.first.id : null,
@@ -301,11 +352,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _testCameraConnection() async {
     final ip = _cameraIp.text.trim();
     final port = int.tryParse(_cameraPort.text.trim()) ?? 554;
-    if (ip.isEmpty) { setState(() => _msg = 'Enter camera IP first.'); return; }
+    if (ip.isEmpty) {
+      setState(() => _msg = 'Enter camera IP first.');
+      return;
+    }
     try {
-      final socket = await Socket.connect(ip, port, timeout: const Duration(seconds: 4));
+      final socket =
+          await Socket.connect(ip, port, timeout: const Duration(seconds: 4));
       await socket.close();
-      setState(() => _msg = 'Camera reachable at $ip:$port. Use RTSP URL in a compatible viewer/player.');
+      setState(() => _msg =
+          'Camera reachable at $ip:$port. Use RTSP URL in a compatible viewer/player.');
     } catch (e) {
       setState(() => _msg = 'Camera connection failed: $e');
     }
@@ -313,7 +369,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _testSensorEndpoint() async {
     final endpoint = _sensorEndpoint.text.trim();
-    if (endpoint.isEmpty) { setState(() => _msg = 'Enter sensor endpoint URL first.'); return; }
+    if (endpoint.isEmpty) {
+      setState(() => _msg = 'Enter sensor endpoint URL first.');
+      return;
+    }
     try {
       final uri = Uri.parse(endpoint);
       final client = HttpClient();
@@ -323,9 +382,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final body = await resp.transform(utf8.decoder).join();
       client.close(force: true);
       await _save();
-      setState(() => _msg = 'Sensor responded (${resp.statusCode}): ${body.length > 120 ? body.substring(0, 120) + '...' : body}');
+      setState(() => _msg =
+          'Sensor responded (${resp.statusCode}): ${body.length > 120 ? body.substring(0, 120) + '...' : body}');
     } catch (e) {
       setState(() => _msg = 'Sensor test failed: $e');
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (_updateBusy) return;
+    setState(() {
+      _updateBusy = true;
+      _updateResult = null;
+    });
+    final result = await UpdateService().checkForUpdate();
+    if (!mounted) return;
+    setState(() {
+      _updateBusy = false;
+      _updateResult = result;
+    });
+  }
+
+  Future<void> _openExternalUrl(String? url) async {
+    if (url == null || url.trim().isEmpty) return;
+    try {
+      await CommunicationHelper.openUrl(url.trim());
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _msg = 'Could not open link: $e');
+    }
+  }
+
+  Future<void> _changePassword() async {
+    if (_passBusy) return;
+    setState(() {
+      _passBusy = true;
+      _msg = null;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getInt('logged_in_user_id');
+      if (userId == null)
+        throw StateError('No logged-in user found — please sign in again.');
+      if (_newPassC.text != _confPassC.text)
+        throw StateError('New password and confirmation do not match.');
+      final auth = getIt.isRegistered<AuthService>()
+          ? getIt<AuthService>()
+          : AuthService(widget.db);
+      await auth.changePassword(userId, _curPassC.text, _newPassC.text);
+      _curPassC.clear();
+      _newPassC.clear();
+      _confPassC.clear();
+      setState(() => _msg = 'Password changed successfully.');
+    } catch (e) {
+      setState(() => _msg =
+          'Password change failed: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _passBusy = false);
     }
   }
 
@@ -335,138 +448,799 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _syncDeviceC.dispose();
     _syncUserC.dispose();
     _syncPassC.dispose();
-    for (final c in [_smtpHost,_smtpUser,_smtpPass,_smtpFrom,_waEndpoint,_waToken,_minTemp,_maxTemp,_printerName,_printerType,_printerIp,_printerPort,_printerBt,_cameraIp,_cameraPort,_cameraRtsp,_sensorEndpoint,_sensorName]) { c.dispose(); }
+    _curPassC.dispose();
+    _newPassC.dispose();
+    _confPassC.dispose();
+    for (final c in [
+      _smtpHost,
+      _smtpUser,
+      _smtpPass,
+      _smtpFrom,
+      _waEndpoint,
+      _waToken,
+      _minTemp,
+      _maxTemp,
+      _printerName,
+      _printerType,
+      _printerIp,
+      _printerPort,
+      _printerBt,
+      _cameraIp,
+      _cameraPort,
+      _cameraRtsp,
+      _sensorEndpoint,
+      _sensorName
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  bool get _msgIsError =>
+      _msg != null && (_msg!.contains('fail') || _msg!.startsWith('Enter'));
+
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppColors.frost,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     final canAdmin = widget.role.toUpperCase() == 'ADMIN';
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Integrations')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!)),
-          Text('Role: ${widget.role} ${canAdmin ? "(admin controls enabled)" : "(limited)"}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          const Text('Temperature thresholds (°C)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          Row(children: [
-            Expanded(child: TextField(controller: _minTemp, decoration: const InputDecoration(labelText: 'Min temp'), keyboardType: TextInputType.number)),
-            const SizedBox(width: 12),
-            Expanded(child: TextField(controller: _maxTemp, decoration: const InputDecoration(labelText: 'Max temp'), keyboardType: TextInputType.number)),
-          ]),
-          SwitchListTile(title: const Text('Notify on temperature excursion'), value: _notifyTemp, onChanged: (v)=>setState(()=>_notifyTemp=v)),
-          SwitchListTile(title: const Text('Notify on expiry/SLA risk'), value: _notifyExpiry, onChanged: (v)=>setState(()=>_notifyExpiry=v)),
-          SwitchListTile(title: const Text('Notify on SLA breaches'), value: _notifySla, onChanged: (v)=>setState(()=>_notifySla=v)),
-          const Divider(),
-          const Text('WhatsApp Business API (optional automation)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          TextField(controller: _waEndpoint, decoration: const InputDecoration(labelText: 'API endpoint (e.g. https://graph.facebook.com/...)')),
-          const SizedBox(height: 8),
-          TextField(controller: _waToken, decoration: const InputDecoration(labelText: 'API token / key'), obscureText: true),
-          const Divider(),
-          const Text('Wireless printer (Bluetooth / Wi‑Fi)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          TextField(controller: _printerName, decoration: const InputDecoration(labelText: 'Printer name')),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            value: _printerConn,
-            decoration: const InputDecoration(labelText: 'Connection type'),
-            items: const [
-              DropdownMenuItem(value: 'NETWORK', child: Text('Wi‑Fi / Network (TCP/IP)')),
-              DropdownMenuItem(value: 'BLUETOOTH', child: Text('Bluetooth')),
-              DropdownMenuItem(value: 'USB', child: Text('USB')),
-            ],
-            onChanged: (v) => setState(() => _printerConn = v ?? 'NETWORK'),
+      backgroundColor: AppColors.frost,
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Settings & Integrations',
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    letterSpacing: -0.2)),
+            Text('Accounts, alerts, devices and connectivity',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted)),
+          ],
+        ),
+      ),
+      body: AppBackground(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                if (_msg != null) ...[
+                  InfoBanner(_msg!, isError: _msgIsError),
+                  const SizedBox(height: 14),
+                ],
+                SurfaceCard(
+                  padding: const EdgeInsets.all(14),
+                  radius: 18,
+                  child: Row(
+                    children: [
+                      AppIconTile(
+                          canAdmin
+                              ? Icons.verified_user_rounded
+                              : Icons.person_rounded,
+                          AppColors.teal,
+                          size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Role: ${widget.role}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.ink),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              canAdmin
+                                  ? 'Admin controls enabled'
+                                  : 'Limited access',
+                              style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(canAdmin ? 'ADMIN' : 'LIMITED',
+                          canAdmin ? AppColors.success : AppColors.muted,
+                          compact: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Account security
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('Account security',
+                          subtitle:
+                              'Change the password for the signed-in account'),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _curPassC,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Current password',
+                          prefixIcon:
+                              Icon(Icons.lock_outline_rounded, size: 19),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _newPassC,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'New password (min 8 characters)',
+                          prefixIcon: Icon(Icons.lock_reset_rounded, size: 19),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _confPassC,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm new password',
+                          prefixIcon: Icon(Icons.lock_rounded, size: 19),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: 280,
+                        child: PrimaryButton(
+                          label: _passBusy ? 'Changing…' : 'Change password',
+                          icon: Icons.lock_reset_rounded,
+                          height: 48,
+                          loading: _passBusy,
+                          onPressed: _passBusy ? null : _changePassword,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Temperature thresholds & notifications
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('Temperature thresholds (°C)',
+                          subtitle: 'Cold-chain range and alert notifications'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _minTemp, 'Min temp',
+                                number: true, icon: Icons.thermostat_rounded),
+                            _fieldBox(w, _maxTemp, 'Max temp',
+                                number: true, icon: Icons.thermostat_rounded),
+                          ]),
+                      const SizedBox(height: 6),
+                      _switchRow(
+                        Icons.thermostat_rounded,
+                        AppColors.cyan,
+                        'Notify on temperature excursion',
+                        _notifyTemp,
+                        (v) => setState(() => _notifyTemp = v),
+                      ),
+                      _switchRow(
+                        Icons.event_busy_rounded,
+                        AppColors.amber,
+                        'Notify on expiry/SLA risk',
+                        _notifyExpiry,
+                        (v) => setState(() => _notifyExpiry = v),
+                      ),
+                      _switchRow(
+                        Icons.timer_off_rounded,
+                        AppColors.rose,
+                        'Notify on SLA breaches',
+                        _notifySla,
+                        (v) => setState(() => _notifySla = v),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // WhatsApp Business API
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader(
+                          'WhatsApp Business API (optional automation)',
+                          subtitle:
+                              'Send alerts and documents through the WhatsApp cloud API'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _waEndpoint,
+                                'API endpoint (e.g. https://graph.facebook.com/...)',
+                                icon: Icons.link_rounded),
+                            _fieldBox(w, _waToken, 'API token / key',
+                                obscure: true, icon: Icons.vpn_key_rounded),
+                          ]),
+                      const SizedBox(height: 10),
+                      const _NoteLine(
+                          'Note: without API config, WhatsApp uses the device deep-link (wa.me) which is already enabled.'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Wireless printer
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader(
+                          'Wireless printer (Bluetooth / Wi‑Fi)',
+                          subtitle:
+                              'Configure and test label / invoice printing'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _printerName, 'Printer name',
+                                icon: Icons.print_rounded),
+                            SizedBox(
+                              width: w,
+                              child: DropdownButtonFormField<String>(
+                                value: _printerConn,
+                                decoration: const InputDecoration(
+                                  labelText: 'Connection type',
+                                  prefixIcon: Icon(
+                                      Icons.settings_ethernet_rounded,
+                                      size: 19),
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: 'NETWORK',
+                                      child: Text('Wi‑Fi / Network (TCP/IP)')),
+                                  DropdownMenuItem(
+                                      value: 'BLUETOOTH',
+                                      child: Text('Bluetooth')),
+                                  DropdownMenuItem(
+                                      value: 'USB', child: Text('USB')),
+                                ],
+                                onChanged: (v) => setState(
+                                    () => _printerConn = v ?? 'NETWORK'),
+                              ),
+                            ),
+                            _fieldBox(w, _printerIp,
+                                'Printer IP (Wi‑Fi) e.g. 192.168.1.50',
+                                icon: Icons.router_rounded),
+                            _fieldBox(w, _printerPort, 'Port (default 9100)',
+                                number: true, icon: Icons.numbers_rounded),
+                            _fieldBox(w, _printerBt,
+                                'Bluetooth MAC / address (optional)',
+                                icon: Icons.bluetooth_rounded),
+                            _fieldBox(w, _printerType,
+                                'Printer type (GENERIC/ESC_POS/ZPL)',
+                                icon: Icons.receipt_long_rounded),
+                          ]),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                            onPressed: canAdmin ? _savePrinterConfig : null,
+                            icon: const Icon(Icons.print_outlined, size: 18),
+                            label: const Text('Save printer config')),
+                        OutlinedButton.icon(
+                            onPressed: _testWifiPrinter,
+                            icon: const Icon(Icons.wifi_tethering, size: 18),
+                            label: const Text('Test Wi‑Fi print')),
+                        OutlinedButton.icon(
+                            onPressed: _testBluetoothPrinter,
+                            icon: const Icon(Icons.bluetooth, size: 18),
+                            label: const Text('Test Bluetooth print')),
+                      ]),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Wi-Fi camera
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('Wi‑Fi camera (RTSP / IP)',
+                          subtitle:
+                              'Stream cold-chain footage from IP cameras'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _cameraIp, 'Camera IP / host',
+                                icon: Icons.videocam_rounded),
+                            _fieldBox(w, _cameraPort, 'Port (RTSP default 554)',
+                                number: true, icon: Icons.numbers_rounded),
+                          ]),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _cameraRtsp,
+                        decoration: const InputDecoration(
+                          labelText: 'RTSP URL (optional, overrides IP/port)',
+                          prefixIcon: Icon(Icons.movie_rounded, size: 19),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                            onPressed: canAdmin ? _saveCameraConfig : null,
+                            icon: const Icon(Icons.videocam_outlined, size: 18),
+                            label: const Text('Save Wi‑Fi camera')),
+                        OutlinedButton.icon(
+                            onPressed: _testCameraConnection,
+                            icon: const Icon(Icons.wifi, size: 18),
+                            label: const Text('Test connection')),
+                      ]),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Wi-Fi sensors
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('Wi‑Fi sensors (HTTP endpoint)',
+                          subtitle:
+                              'Poll temperature/humidity devices over HTTP'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _sensorName, 'Sensor name',
+                                icon: Icons.sensors_rounded),
+                            _fieldBox(w, _sensorEndpoint,
+                                'Sensor endpoint (http://device/temp)',
+                                icon: Icons.lan_rounded),
+                          ]),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                            onPressed: _testSensorEndpoint,
+                            icon: const Icon(Icons.sensors, size: 18),
+                            label: const Text('Test sensor')),
+                      ]),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // SMTP email (real delivery)
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('SMTP email (optional real delivery)',
+                          subtitle:
+                              'Deliver system emails through a real mail account'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _smtpHost,
+                                'SMTP host (e.g. smtp.gmail.com:587)',
+                                icon: Icons.dns_rounded),
+                            _fieldBox(w, _smtpUser, 'SMTP username',
+                                icon: Icons.person_rounded),
+                            _fieldBox(
+                                w, _smtpPass, 'SMTP password / app password',
+                                obscure: true, icon: Icons.vpn_key_rounded),
+                            _fieldBox(w, _smtpFrom, 'From email (optional)',
+                                icon: Icons.alternate_email_rounded),
+                            _fieldBox(w, _waToken, 'Access token',
+                                obscure: true, icon: Icons.key_rounded),
+                          ]),
+                      const SizedBox(height: 10),
+                      const _NoteLine(
+                          'Note: without API config, WhatsApp uses the device deep-link (wa.me) which is already enabled.'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // SMTP / Email (automation)
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('SMTP / Email (optional automation)',
+                          subtitle: 'Automated email notifications'),
+                      const SizedBox(height: 14),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _smtpHost, 'SMTP host',
+                                icon: Icons.dns_rounded),
+                            _fieldBox(w, _smtpUser, 'SMTP username',
+                                icon: Icons.person_rounded),
+                            _fieldBox(w, _smtpPass, 'SMTP password',
+                                obscure: true, icon: Icons.vpn_key_rounded),
+                            _fieldBox(w, _smtpFrom, 'From email',
+                                icon: Icons.alternate_email_rounded),
+                          ]),
+                      const SizedBox(height: 10),
+                      const _NoteLine(
+                          'Note: without SMTP config, Email uses the device mail app (mailto) which is already enabled.'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: 260,
+                  child: PrimaryButton(
+                    label: 'Save settings',
+                    icon: Icons.save_rounded,
+                    onPressed: canAdmin ? _save : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ----------------------------------------------------------
+                // Multi-device sync
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader(
+                          'Multi-device sync (online + offline)',
+                          subtitle:
+                              'Keep every device on the same shared data'),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Works fully offline: entries queue on this device and sync automatically when internet/LAN is reachable. Log in the same server URL on every device for realtime shared data.',
+                        style: TextStyle(
+                            fontSize: 12, height: 1.45, color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 12),
+                      _fieldGrid((w) => [
+                            _fieldBox(w, _syncUrlC,
+                                'Sync server URL (e.g. http://192.168.1.10:8080)',
+                                icon: Icons.cloud_rounded),
+                            _fieldBox(
+                                w, _syncDeviceC, 'Device name (this device)',
+                                icon: Icons.devices_rounded),
+                            _fieldBox(w, _syncUserC, 'Server username',
+                                icon: Icons.person_rounded),
+                            _fieldBox(w, _syncPassC, 'Server password',
+                                obscure: true, icon: Icons.vpn_key_rounded),
+                          ]),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                            onPressed: _syncBusy ? null : _syncLogin,
+                            icon: const Icon(Icons.login, size: 18),
+                            label: const Text('Login to server')),
+                        SizedBox(
+                          width: 170,
+                          child: PrimaryButton(
+                            label: _syncBusy ? 'Syncing…' : 'Sync now',
+                            icon: Icons.cloud_sync_rounded,
+                            height: 44,
+                            loading: _syncBusy,
+                            onPressed: _syncBusy ? null : _syncNow,
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 4),
+                      _switchRow(
+                        Icons.sync_rounded,
+                        AppColors.teal,
+                        'Auto-sync (every ~20 seconds when online)',
+                        _syncAuto,
+                        (v) async {
+                          setState(() => _syncAuto = v);
+                          await _resolveSyncService().setAutoSync(v);
+                        },
+                      ),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.frost,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Text(
+                          'Status: $_syncStatus • Pending changes: $_syncPending',
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.slate),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // App version & updates
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('App version & updates',
+                          subtitle: 'Current build and latest GitHub release'),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          const AppIconTile(
+                              Icons.system_update_rounded, AppColors.teal,
+                              size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Cold Storage WMS',
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.ink),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Version ${AppVersion.version} (build ${AppVersion.buildNumber})',
+                                  style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          StatusPill(
+                            _updateResult?.hasUpdate == true
+                                ? 'UPDATE'
+                                : 'v${AppVersion.version}',
+                            _updateResult?.hasUpdate == true
+                                ? AppColors.amber
+                                : AppColors.teal,
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 190,
+                            child: PrimaryButton(
+                              label: _updateBusy
+                                  ? 'Checking…'
+                                  : 'Check for updates',
+                              icon: Icons.refresh_rounded,
+                              height: 44,
+                              loading: _updateBusy,
+                              onPressed: _updateBusy ? null : _checkForUpdate,
+                            ),
+                          ),
+                          if (_updateResult?.hasUpdate == true &&
+                              _updateResult?.release?.apkUrl != null)
+                            ElevatedButton.icon(
+                              onPressed: () => _openExternalUrl(
+                                  _updateResult!.release!.apkUrl),
+                              icon:
+                                  const Icon(Icons.download_rounded, size: 18),
+                              label: Text(
+                                  'Download v${_updateResult!.release!.version} APK'),
+                            ),
+                          if (_updateResult?.release != null)
+                            OutlinedButton.icon(
+                              onPressed: () => _openExternalUrl(
+                                  _updateResult!.release!.htmlUrl),
+                              icon: const Icon(Icons.open_in_new_rounded,
+                                  size: 18),
+                              label: const Text('Release page'),
+                            ),
+                        ],
+                      ),
+                      if (_updateResult != null) ...[
+                        const SizedBox(height: 12),
+                        InfoBanner(
+                          _updateResult!.message,
+                          isError: _updateResult!.status == UpdateStatus.error,
+                          icon: _updateResult!.hasUpdate
+                              ? Icons.system_update_alt_rounded
+                              : null,
+                        ),
+                        if (_updateResult!.release != null &&
+                            _updateResult!.release!.notes.trim().isNotEmpty &&
+                            _updateResult!.hasUpdate) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.frost,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.line),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'What\'s new in v${_updateResult!.release!.version}',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.ink),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _updateResult!.release!.notes,
+                                  maxLines: 14,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      height: 1.45,
+                                      color: AppColors.slate),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                      const SizedBox(height: 10),
+                      const _NoteLine(
+                          'Update checks use GitHub releases. APKs install over the existing app and keep all local data.'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ----------------------------------------------------------
+                // Backup / Restore
+                // ----------------------------------------------------------
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionHeader('Backup / Restore',
+                          subtitle: 'Copy the database and share it securely'),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        ElevatedButton.icon(
+                            onPressed: _backup,
+                            icon: const Icon(Icons.backup, size: 18),
+                            label: const Text('Backup DB (share)')),
+                        OutlinedButton.icon(
+                            onPressed: _restoreInfo,
+                            icon: const Icon(Icons.restore, size: 18),
+                            label: const Text('Restore instructions')),
+                      ]),
+                      const SizedBox(height: 12),
+                      const _NoteLine(
+                          'Exports & reports use the share sheet and can be sent via WhatsApp/Email. GST screen supports GSTR-3B draft from invoices.'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          TextField(controller: _printerIp, decoration: const InputDecoration(labelText: 'Printer IP (Wi‑Fi) e.g. 192.168.1.50')),
-          const SizedBox(height: 8),
-          TextField(controller: _printerPort, decoration: const InputDecoration(labelText: 'Port (default 9100)'), keyboardType: TextInputType.number),
-          const SizedBox(height: 8),
-          TextField(controller: _printerBt, decoration: const InputDecoration(labelText: 'Bluetooth MAC / address (optional)')),
-          const SizedBox(height: 8),
-          TextField(controller: _printerType, decoration: const InputDecoration(labelText: 'Printer type (GENERIC/ESC_POS/ZPL)')),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: canAdmin ? _savePrinterConfig : null, icon: const Icon(Icons.print_outlined), label: const Text('Save printer config')),
-            OutlinedButton.icon(onPressed: _testWifiPrinter, icon: const Icon(Icons.wifi_tethering), label: const Text('Test Wi‑Fi print')),
-            OutlinedButton.icon(onPressed: _testBluetoothPrinter, icon: const Icon(Icons.bluetooth), label: const Text('Test Bluetooth print')),
-          ]),
-          const Divider(),
-          const Text('Wi‑Fi camera (RTSP / IP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          TextField(controller: _cameraIp, decoration: const InputDecoration(labelText: 'Camera IP / host')),
-          const SizedBox(height: 8),
-          TextField(controller: _cameraPort, decoration: const InputDecoration(labelText: 'Port (RTSP default 554)'), keyboardType: TextInputType.number),
-          const SizedBox(height: 8),
-          TextField(controller: _cameraRtsp, decoration: const InputDecoration(labelText: 'RTSP URL (optional, overrides IP/port)')),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: canAdmin ? _saveCameraConfig : null, icon: const Icon(Icons.videocam_outlined), label: const Text('Save Wi‑Fi camera')),
-            OutlinedButton.icon(onPressed: _testCameraConnection, icon: const Icon(Icons.wifi), label: const Text('Test connection')),
-          ]),
-          const Divider(),
-          const Text('Wi‑Fi sensors (HTTP endpoint)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          TextField(controller: _sensorName, decoration: const InputDecoration(labelText: 'Sensor name')),
-          const SizedBox(height: 8),
-          TextField(controller: _sensorEndpoint, decoration: const InputDecoration(labelText: 'Sensor endpoint (http://device/temp)')),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: _testSensorEndpoint, icon: const Icon(Icons.sensors), label: const Text('Test sensor')),
-          ]),
-          const Divider(),
-          const Text('SMTP email (optional real delivery)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          TextField(controller: _smtpHost, decoration: const InputDecoration(labelText: 'SMTP host (e.g. smtp.gmail.com:587)')),
-          TextField(controller: _smtpUser, decoration: const InputDecoration(labelText: 'SMTP username')),
-          TextField(controller: _smtpPass, decoration: const InputDecoration(labelText: 'SMTP password / app password'), obscureText: true),
-          TextField(controller: _smtpFrom, decoration: const InputDecoration(labelText: 'From email (optional)')),
-          TextField(controller: _waToken, decoration: const InputDecoration(labelText: 'Access token'), obscureText: true),
-          const SizedBox(height: 8),
-          const Text('Note: without API config, WhatsApp uses the device deep-link (wa.me) which is already enabled.', style: TextStyle(fontSize: 12)),
-          const Divider(),
-          const Text('SMTP / Email (optional automation)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          TextField(controller: _smtpHost, decoration: const InputDecoration(labelText: 'SMTP host')),
-          TextField(controller: _smtpUser, decoration: const InputDecoration(labelText: 'SMTP username')),
-          TextField(controller: _smtpPass, decoration: const InputDecoration(labelText: 'SMTP password'), obscureText: true),
-          TextField(controller: _smtpFrom, decoration: const InputDecoration(labelText: 'From email')),
-          const SizedBox(height: 8),
-          const Text('Note: without SMTP config, Email uses the device mail app (mailto) which is already enabled.', style: TextStyle(fontSize: 12)),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(onPressed: canAdmin ? _save : null, icon: const Icon(Icons.save), label: const Text('Save settings')),
-                    const Divider(),
-          const Text('Multi-device sync (online + offline)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const Text('Works fully offline: entries queue on this device and sync automatically when internet/LAN is reachable. Log in the same server URL on every device for realtime shared data.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-          const SizedBox(height: 8),
-          TextField(controller: _syncUrlC, decoration: const InputDecoration(labelText: 'Sync server URL (e.g. http://192.168.1.10:8080)')),
-          const SizedBox(height: 8),
-          TextField(controller: _syncDeviceC, decoration: const InputDecoration(labelText: 'Device name (this device)')),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: _syncUserC, decoration: const InputDecoration(labelText: 'Server username'))),
-            const SizedBox(width: 12),
-            Expanded(child: TextField(controller: _syncPassC, decoration: const InputDecoration(labelText: 'Server password'), obscureText: true)),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: _syncBusy ? null : _syncLogin, icon: const Icon(Icons.login), label: const Text('Login to server')),
-            ElevatedButton.icon(onPressed: _syncBusy ? null : _syncNow, icon: const Icon(Icons.cloud_sync_outlined), label: Text(_syncBusy ? 'Syncing…' : 'Sync now')),
-          ]),
-          SwitchListTile(title: const Text('Auto-sync (every ~20 seconds when online)'), value: _syncAuto, onChanged: (v) async { setState(() => _syncAuto = v); await _resolveSyncService().setAutoSync(v); }),
-          Text('Status: $_syncStatus • Pending changes: $_syncPending', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          const Divider(),
-          const Text('Backup / Restore', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            ElevatedButton.icon(onPressed: _backup, icon: const Icon(Icons.backup), label: const Text('Backup DB (share)')),
-            OutlinedButton.icon(onPressed: _restoreInfo, icon: const Icon(Icons.restore), label: const Text('Restore instructions')),
-          ]),
-          const SizedBox(height: 12),
-          const Text('Exports & reports use the share sheet and can be sent via WhatsApp/Email. GST screen supports GSTR-3B draft from invoices.', style: TextStyle(fontSize: 12)),
-        ],
+        ),
       ),
     );
   }
+
+  /// Responsive two-column field grid inside a card.
+  Widget _fieldGrid(List<Widget> Function(double fieldWidth) fields) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final cols = w >= 620 ? 2 : 1;
+        final fw = (w - (cols - 1) * 12) / cols;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: fields(fw),
+        );
+      },
+    );
+  }
+
+  /// Switch row with a soft gradient icon tile, aligned with the field grids.
+  Widget _switchRow(IconData icon, Color color, String label, bool value,
+      ValueChanged<bool>? onChanged) {
+    return Row(
+      children: [
+        AppIconTile(icon, color, size: 36),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(label,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink)),
+            value: value,
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NoteLine extends StatelessWidget {
+  final String text;
+  const _NoteLine(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline_rounded,
+            size: 15, color: AppColors.muted),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(text,
+              style: const TextStyle(
+                  fontSize: 12, height: 1.45, color: AppColors.muted)),
+        ),
+      ],
+    );
+  }
+}
+
+Widget _fieldBox(
+  double width,
+  TextEditingController c,
+  String label, {
+  bool number = false,
+  bool obscure = false,
+  IconData? icon,
+}) {
+  return SizedBox(
+    width: width,
+    child: TextField(
+      controller: c,
+      obscureText: obscure,
+      keyboardType: number
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: icon == null ? null : Icon(icon, size: 19),
+      ),
+    ),
+  );
 }

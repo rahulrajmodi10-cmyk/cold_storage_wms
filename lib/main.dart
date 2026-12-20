@@ -11,6 +11,8 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'db/migrations/migration_registry.dart';
 import 'services/sla_service.dart';
+import 'theme/app_theme.dart';
+import 'widgets/app_widgets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,142 +68,10 @@ class ColdStorageWMS extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF0F766E);
-    final colorScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
-    final base = ThemeData(useMaterial3: true, colorScheme: colorScheme, scaffoldBackgroundColor: const Color(0xFFF6F8FB));
-
     return MaterialApp(
       title: 'Cold Storage WMS',
       debugShowCheckedModeBanner: false,
-      theme: base.copyWith(
-        // Mobile-first typography scale: one consistent size/weight ramp
-        // for every screen (titles 20/16/14, body 14-16, labels 11-13).
-        textTheme: const TextTheme(
-          displaySmall: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-          headlineSmall: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-          titleLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-          titleMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
-          titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
-          bodyLarge: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF1E293B)),
-          bodyMedium: TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF1E293B)),
-          bodySmall: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF475569)),
-          labelLarge: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          labelMedium: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.2),
-          labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: Color(0xFF64748B)),
-        ),
-        listTileTheme: const ListTileThemeData(
-          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          horizontalTitleGap: 12,
-          minVerticalPadding: 6,
-          titleTextStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
-          subtitleTextStyle: TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF64748B)),
-        ),
-        dialogTheme: DialogThemeData(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          titleTextStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-          contentTextStyle: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF334155)),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        ),
-        bottomSheetTheme: const BottomSheetThemeData(
-          backgroundColor: Colors.white,
-          modalBackgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          contentTextStyle: const TextStyle(fontSize: 14, color: Colors.white),
-          insetPadding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        ),
-        popupMenuTheme: PopupMenuThemeData(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          textStyle: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-        ),
-        tabBarTheme: const TabBarThemeData(
-          labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          dividerColor: Colors.transparent,
-        ),
-        floatingActionButtonTheme: FloatingActionButtonThemeData(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: false,
-          elevation: 0,
-          scrolledUnderElevation: 1,
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF0F172A),
-          surfaceTintColor: Colors.white,
-          titleTextStyle: TextStyle(color: Color(0xFF0F172A), fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          clipBehavior: Clip.antiAlias,
-          color: Colors.white,
-          surfaceTintColor: Colors.white,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFE6EAF2))),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-          hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-          errorStyle: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
-          fillColor: const Color(0xFFF8FAFC),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD7DFEA))),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD7DFEA))),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: seed, width: 1.4)),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            backgroundColor: seed,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(64, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(64, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(64, 40),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            side: const BorderSide(color: Color(0xFFD7DFEA)),
-            foregroundColor: const Color(0xFF0F172A),
-          ),
-        ),
-        navigationRailTheme: NavigationRailThemeData(
-          backgroundColor: Colors.white,
-          indicatorColor: seed.withValues(alpha: 0.12),
-          selectedIconTheme: const IconThemeData(color: seed),
-          selectedLabelTextStyle: const TextStyle(color: seed, fontWeight: FontWeight.w600),
-          unselectedLabelTextStyle: const TextStyle(color: Color(0xFF64748B)),
-          unselectedIconTheme: const IconThemeData(color: Color(0xFF64748B)),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: Colors.white,
-          indicatorColor: seed.withValues(alpha: 0.12),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-                fontSize: 12,
-                fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-                color: states.contains(WidgetState.selected) ? seed : const Color(0xFF64748B),
-              )),
-          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(color: states.contains(WidgetState.selected) ? seed : const Color(0xFF64748B))),
-        ),
-        chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), side: const BorderSide(color: Color(0xFFE6EAF2)), labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
-        dividerTheme: const DividerThemeData(color: Color(0xFFE6EAF2), thickness: 1),
-      ),
+      theme: AppTheme.light(),
       home: dbInitSuccess ? const AuthGate() : DatabaseErrorScreen(errorMessage: dbInitError),
     );
   }
@@ -228,7 +98,14 @@ class _AuthGateState extends State<AuthGate> {
     const password = 'admin123';
     const salt = 'c3RvcmFnZV9zYWx0';
     final hash = _pbkdf2Hash(password, salt, 10000, 32);
-    await db.insert('users', {'username': 'admin', 'password_hash': '10000:$salt:$hash', 'role': 'ADMIN'});
+    await db.insert('users', {
+      'username': 'admin',
+      'password_hash': '10000:$salt:$hash',
+      'role': 'ADMIN',
+      // Seeded with the well-known default password: force a change at
+      // first login (the login screen shows the change-password dialog).
+      'must_change_password': 1,
+    });
   }
 
   static String _pbkdf2Hash(String password, String saltBase64, int iterations, int length) {
@@ -267,13 +144,65 @@ class _AuthGateState extends State<AuthGate> {
       future: _ready,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const _StartupSplash();
         }
         if (snapshot.hasError) {
-          return Scaffold(body: Center(child: Text('Startup error: ${snapshot.error}')));
+          return Scaffold(
+            body: AppBackground(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SurfaceCard(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const AppIconTile(Icons.error_outline_rounded, AppColors.danger, size: 54, filled: true),
+                        const SizedBox(height: 16),
+                        Text('Startup error', style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 8),
+                        Text('${snapshot.error}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
         }
         return LoginScreen(db: db, authService: getIt.isRegistered<AuthService>() ? getIt<AuthService>() : null);
       },
+    );
+  }
+}
+
+class _StartupSplash extends StatelessWidget {
+  const _StartupSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppGradients.hero),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const BrandMark(size: 72),
+              const SizedBox(height: 22),
+              const Text('Cold Storage WMS', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.2)),
+              const SizedBox(height: 8),
+              Text('Preparing your workspace…', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72))),
+              const SizedBox(height: 26),
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white.withValues(alpha: 0.9)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -314,30 +243,51 @@ class _DatabaseErrorScreenState extends State<DatabaseErrorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FB),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64, height: 64,
-                    decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
-                    child: const Icon(Icons.error_outline, size: 34, color: Colors.red),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text('Database initialization failed', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 10),
-                  const Text('Could not open the local database. You can continue in limited mode (data will not persist).', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B))),
-                  if (widget.errorMessage != null) ...[const SizedBox(height: 10), Text(widget.errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12))],
-                  if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center)],
-                  const SizedBox(height: 18),
-                  SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _starting ? null : _continueInLimitedMode, child: Text(_starting ? 'Starting...' : 'Continue in limited mode'))),
-                ],
+      body: AppBackground(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: SurfaceCard(
+                padding: const EdgeInsets.all(28),
+                radius: 26,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AppIconTile(Icons.storage_rounded, AppColors.danger, size: 60, filled: true),
+                    const SizedBox(height: 20),
+                    Text('Database initialization failed', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Could not open the local database. You can continue in limited mode (data will not persist).',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+                    ),
+                    if (widget.errorMessage != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line)),
+                        child: Text(widget.errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 11.5, height: 1.4)),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      InfoBanner(_error!, isError: true),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: PrimaryButton(
+                        label: _starting ? 'Starting…' : 'Continue in limited mode',
+                        loading: _starting,
+                        onPressed: _starting ? null : _continueInLimitedMode,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

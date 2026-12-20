@@ -2,6 +2,7 @@
 
 import 'package:sqflite/sqflite.dart';
 import 'audit_service.dart';
+import 'journal_entry_service.dart';
 import '../models/finance_models.dart';
 
 class FinanceService {
@@ -616,6 +617,9 @@ class FinanceService {
 
   Future<int> postJournalEntry(int entryId, int postedBy, {int? userId}) async {
     return await db.transaction((txn) async {
+      // Double-entry rule: never post an empty or unbalanced entry
+      // (same validation as JournalEntryService.postJournalEntry).
+      await JournalEntryService.validateBalanced(txn, entryId);
       final count = await txn.update('journal_entries', {
         'status': 'POSTED',
         'posted_at': DateTime.now().millisecondsSinceEpoch,
@@ -638,8 +642,10 @@ class FinanceService {
   // (Report methods unchanged - read-only operations)
 
   Future<Map<String, double>> getProfitLoss(int fromDate, int toDate) async {
-    final accounts = await getAccounts(type: 'REVENUE');
-    accounts.addAll(await getAccounts(type: 'EXPENSE'));
+    // Reports include inactive accounts: deactivating an account
+    // mid-period must not erase its historical movements.
+    final accounts = await getAccounts(type: 'REVENUE', activeOnly: false);
+    accounts.addAll(await getAccounts(type: 'EXPENSE', activeOnly: false));
 
     final Map<String, double> results = {'revenue': 0.0, 'expense': 0.0};
 
@@ -671,7 +677,8 @@ class FinanceService {
   }
 
   Future<Map<String, dynamic>> getBalanceSheet(int asOfDate) async {
-    final accounts = await getAccounts();
+    // Inactive accounts still carry balances — include them.
+    final accounts = await getAccounts(activeOnly: false);
 
     double totalAssets = 0.0;
     double totalLiabilities = 0.0;
@@ -709,10 +716,11 @@ class FinanceService {
       }
     }
 
-    final pl = await getProfitLoss(
-      DateTime.fromMillisecondsSinceEpoch(asOfDate).copyWith(month: 1, day: 1).millisecondsSinceEpoch,
-      asOfDate
-    );
+    // Retained earnings = cumulative net profit from the beginning of
+    // time up to the as-of date (P&L accounts are not part of the equity
+    // loop above); a current-year-only window dropped prior years'
+    // profits and made the balance sheet look unbalanced.
+    final pl = await getProfitLoss(0, asOfDate);
     totalEquity += pl['net_profit'] ?? 0.0;
 
     final balanced = (totalAssets - (totalLiabilities + totalEquity)).abs() < 0.01;
@@ -726,7 +734,7 @@ class FinanceService {
   }
 
   Future<Map<String, double>> getTrialBalance(int asOfDate) async {
-    final accounts = await getAccounts();
+    final accounts = await getAccounts(activeOnly: false);
     final Map<String, double> balances = {};
 
     for (final account in accounts) {

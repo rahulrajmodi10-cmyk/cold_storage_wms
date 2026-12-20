@@ -20,6 +20,9 @@ import 'dart:io';
 import '../services/bluetooth_print_service.dart';
 import '../utils/bluetooth_printer_dialog.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
+
 class BarcodeScannerScreen extends StatefulWidget {
   final BarcodeDefinitionService barcodeDefinitionService;
   final BarcodeService barcodeService;
@@ -225,7 +228,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Scanned: $label')));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Barcode not found in system'), backgroundColor: Colors.orange),
+        const SnackBar(content: Text('Barcode not found in system'), backgroundColor: AppColors.amber),
       );
     }
   }
@@ -236,7 +239,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
       sessionType: _batchSessionType,
       referenceId: _batchReferenceId,
       locationId: _scanLocationId,
-      operatorId: 1,
+      operatorId: widget.userId,
       totalExpected: 0, // Will be updated as items are added
     );
 
@@ -381,186 +384,209 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('Barcode Scanner'),
+        toolbarHeight: 66,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Barcode Scanner', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3)),
+            Text('Scan, batch, print labels and review scan history', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted.withValues(alpha: 0.95))),
+          ],
+        ),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Scan', icon: Icon(Icons.qr_code_scanner)),
-            Tab(text: 'Batch', icon: Icon(Icons.inventory_2)),
-            Tab(text: 'Print Labels', icon: Icon(Icons.print)),
-            Tab(text: 'History', icon: Icon(Icons.history)),
+            Tab(text: 'Scan', icon: Icon(Icons.qr_code_scanner_rounded)),
+            Tab(text: 'Batch', icon: Icon(Icons.inventory_2_rounded)),
+            Tab(text: 'Print Labels', icon: Icon(Icons.print_rounded)),
+            Tab(text: 'History', icon: Icon(Icons.history_rounded)),
           ],
         ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildSingleScanTab(),
-                _buildBatchScanTab(),
-                _buildPrintLabelsTab(),
-                _buildHistoryTab(),
-              ],
-            ),
+      body: AppBackground(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildSingleScanTab(),
+                  _buildBatchScanTab(),
+                  _buildPrintLabelsTab(),
+                  _buildHistoryTab(),
+                ],
+              ),
+      ),
     );
   }
 
   Widget _buildSingleScanTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Scan Area
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const Text('Scan Barcode / QR Code', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    height: 200,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.qr_code_scanner, size: 64, color: Colors.grey),
-                          SizedBox(height: 16),
-                          Text('Camera Preview Area', style: TextStyle(color: Colors.grey)),
-                          SizedBox(height: 8),
-                          Text('Use mobile_scanner package', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Simulated scan input for demo
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Enter Barcode Value (Demo)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.input),
-                    ),
-                    onFieldSubmitted: _simulateScan,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: _scanType,
-                    decoration: const InputDecoration(labelText: 'Scan Type', border: OutlineInputBorder()),
-                    items: ['RECEIVING', 'PICKING', 'PACKING', 'DISPATCH', 'TRANSFER', 'CYCLE_COUNT', 'GATEPASS_VERIFY']
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                    onChanged: (v) => setState(() => _scanType = v!),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Last Scan Result
-          if (_lastScanResult != null)
-            Card(
-              color: _lastScanResult!.status == 'SUCCESS' ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
-              child: Padding(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Scan Area
+              SurfaceCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          _lastScanResult!.status == 'SUCCESS' ? Icons.check_circle : Icons.warning,
-                          color: _lastScanResult!.status == 'SUCCESS' ? Colors.green : Colors.orange,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text('Last Scan Result', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _buildDetailRow('Barcode', _lastScanResult!.barcodeValue),
-                    _buildDetailRow('Status', _lastScanResult!.status),
-                    if (_lastScanResult!.entityType != null)
-                      _buildDetailRow('Entity Type', _lastScanResult!.entityType!),
-                    if (_lastScanResult!.entityId != null)
-                      _buildDetailRow('Entity ID', _lastScanResult!.entityId.toString()),
-                    _buildDetailRow('Scan Type', _lastScanResult!.scanType ?? 'N/A'),
-                    _buildDetailRow('Time', DateFormat('HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(_lastScanResult!.timestamp))),
-                    if (_lastItem != null) ...[
-                      const Divider(height: 20),
-                      const Text('Linked Inventory Item', style: TextStyle(fontWeight: FontWeight.bold)),
-                      _buildDetailRow('SKU', _lastItem!.sku),
-                      _buildDetailRow('Name', _lastItem!.name),
-                      _buildDetailRow('Qty', '${_lastItem!.quantity} ${_lastItem!.unit}'),
-                      _buildDetailRow('Status', _lastItem!.status),
-                      _buildDetailRow('Location', _lastItem!.locationId?.toString() ?? 'N/A'),
-                    ],
-                    if (_lastGatepass != null) ...[
-                      const Divider(height: 20),
-                      const Text('Linked Gatepass', style: TextStyle(fontWeight: FontWeight.bold)),
-                      _buildDetailRow('Number', _lastGatepass!.gatepassNumber),
-                      _buildDetailRow('Status', _lastGatepass!.status),
-                      _buildDetailRow('Vehicle', _lastGatepass!.vehicleNumber ?? 'N/A'),
-                      _buildDetailRow('Driver', _lastGatepass!.driverName ?? 'N/A'),
-                    ],
-                    if (_lastItem != null || _lastGatepass != null) ...[
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        if (_lastGatepass != null && widget.gatepassService != null && _lastGatepass!.status == 'APPROVED')
-                          ElevatedButton.icon(
-                            icon: const Icon(Icons.login),
-                            label: const Text('Mark Entry'),
-                            onPressed: () => _quickGatepassAction('activate'),
-                          ),
-                        if (_lastGatepass != null && widget.gatepassService != null && (_lastGatepass!.status == 'ACTIVE' || _lastGatepass!.status == 'APPROVED'))
-                          ElevatedButton.icon(
-                            icon: const Icon(Icons.logout),
-                            label: const Text('Complete/Exit'),
-                            onPressed: () => _quickGatepassAction('complete'),
-                          ),
-                        if (_lastItem != null) ...[
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.playlist_add),
-                            label: const Text('Pick Request'),
-                            onPressed: () => _quickItemAction('pick'),
-                          ),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.local_shipping),
-                            label: const Text('Dispatch Gatepass'),
-                            onPressed: () => _quickItemAction('dispatch'),
+                    const SectionHeader('Scan barcode / QR code', subtitle: 'Point the camera at a code or enter a value manually'),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        gradient: AppGradients.soft(AppColors.teal),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.teal.withValues(alpha: 0.2)),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const AppIconTile(Icons.qr_code_scanner_rounded, AppColors.teal, size: 54, filled: true),
+                          const SizedBox(height: 12),
+                          const Text('Camera preview area', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Use the mobile_scanner package for live scanning',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
                           ),
                         ],
-                      ]),
-                    ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Simulated scan input for demo
+                    TextFormField(
+                      decoration: const InputDecoration(
+                        labelText: 'Enter Barcode Value (Demo)',
+                        hintText: 'Type a barcode value and press enter',
+                        prefixIcon: Icon(Icons.qr_code_rounded),
+                      ),
+                      onFieldSubmitted: _simulateScan,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _scanType,
+                      decoration: const InputDecoration(labelText: 'Scan Type', prefixIcon: Icon(Icons.category_outlined, size: 19)),
+                      items: ['RECEIVING', 'PICKING', 'PACKING', 'DISPATCH', 'TRANSFER', 'CYCLE_COUNT', 'GATEPASS_VERIFY']
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                      onChanged: (v) => setState(() => _scanType = v!),
+                    ),
                   ],
                 ),
               ),
-            ),
 
-          const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-          // Quick Actions
-          const Text('Quick Actions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _buildActionButton('Generate Barcode', Icons.add, () {}),
-              _buildActionButton('Print Labels', Icons.print, _createPrintJob),
-              _buildActionButton('Test Wi‑Fi Printer', Icons.wifi_tethering, _testWifiPrinter),
-              _buildActionButton('Bluetooth Label', Icons.bluetooth, _bluetoothPrintLabel),
-              _buildActionButton('View Definitions', Icons.list, () {}),
+              // Last Scan Result
+              if (_lastScanResult != null) ...[
+                _lastScanCard(),
+                const SizedBox(height: 16),
+              ],
+
+              // Quick Actions
+              const SectionHeader('Quick actions', subtitle: 'Label printing, connectivity tests and templates'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _buildActionButton('Generate Barcode', Icons.add_rounded, () {}),
+                  _buildActionButton('Print Labels', Icons.print_rounded, _createPrintJob),
+                  _buildActionButton('Test Wi‑Fi Printer', Icons.wifi_tethering_rounded, _testWifiPrinter),
+                  _buildActionButton('Bluetooth Label', Icons.bluetooth_rounded, _bluetoothPrintLabel),
+                  _buildActionButton('View Definitions', Icons.list_rounded, () {}),
+                ],
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _lastScanCard() {
+    final success = _lastScanResult!.status == 'SUCCESS';
+    final color = success ? AppColors.success : AppColors.amber;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIconTile(success ? Icons.check_circle_rounded : Icons.warning_rounded, color, size: 42),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Last scan result', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              ),
+              StatusPill(_lastScanResult!.status, color, compact: true),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildDetailRow('Barcode', _lastScanResult!.barcodeValue),
+          _buildDetailRow('Status', _lastScanResult!.status),
+          if (_lastScanResult!.entityType != null)
+            _buildDetailRow('Entity Type', _lastScanResult!.entityType!),
+          if (_lastScanResult!.entityId != null)
+            _buildDetailRow('Entity ID', _lastScanResult!.entityId.toString()),
+          _buildDetailRow('Scan Type', _lastScanResult!.scanType ?? 'N/A'),
+          _buildDetailRow('Time', DateFormat('HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(_lastScanResult!.timestamp))),
+          if (_lastItem != null) ...[
+            const Divider(height: 22),
+            const Text('Linked inventory item', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const SizedBox(height: 6),
+            _buildDetailRow('SKU', _lastItem!.sku),
+            _buildDetailRow('Name', _lastItem!.name),
+            _buildDetailRow('Qty', '${_lastItem!.quantity} ${_lastItem!.unit}'),
+            _buildDetailRow('Status', _lastItem!.status),
+            _buildDetailRow('Location', _lastItem!.locationId?.toString() ?? 'N/A'),
+          ],
+          if (_lastGatepass != null) ...[
+            const Divider(height: 22),
+            const Text('Linked gatepass', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const SizedBox(height: 6),
+            _buildDetailRow('Number', _lastGatepass!.gatepassNumber),
+            _buildDetailRow('Status', _lastGatepass!.status),
+            _buildDetailRow('Vehicle', _lastGatepass!.vehicleNumber ?? 'N/A'),
+            _buildDetailRow('Driver', _lastGatepass!.driverName ?? 'N/A'),
+          ],
+          if (_lastItem != null || _lastGatepass != null) ...[
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (_lastGatepass != null && widget.gatepassService != null && _lastGatepass!.status == 'APPROVED')
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('Mark Entry'),
+                  onPressed: () => _quickGatepassAction('activate'),
+                ),
+              if (_lastGatepass != null && widget.gatepassService != null && (_lastGatepass!.status == 'ACTIVE' || _lastGatepass!.status == 'APPROVED'))
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Complete/Exit'),
+                  onPressed: () => _quickGatepassAction('complete'),
+                ),
+              if (_lastItem != null) ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                  label: const Text('Pick Request'),
+                  onPressed: () => _quickItemAction('pick'),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.local_shipping_rounded, size: 18),
+                  label: const Text('Dispatch Gatepass'),
+                  onPressed: () => _quickItemAction('dispatch'),
+                ),
+              ],
+            ]),
+          ],
         ],
       ),
     );
@@ -568,39 +594,40 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
 
   Widget _buildBatchScanTab() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_activeBatchSession == null) ...[
           // Start new batch session
-          Card(
-            margin: const EdgeInsets.all(16),
-            child: Padding(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SurfaceCard(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Start New Batch Scan Session', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
+                  const SectionHeader('Start new batch scan session', subtitle: 'Scan multiple barcodes against a single session'),
+                  const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     value: _batchSessionType,
-                    decoration: const InputDecoration(labelText: 'Session Type', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Session Type', prefixIcon: Icon(Icons.category_outlined, size: 19)),
                     items: ['RECEIVING', 'DISPATCH', 'TRANSFER', 'INVENTORY', 'GATEPASS']
                         .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
                     onChanged: (v) => setState(() => _batchSessionType = v!),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
-                    decoration: const InputDecoration(labelText: 'Reference ID (Gatepass/Shipment ID)', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Reference ID (Gatepass/Shipment ID)', prefixIcon: Icon(Icons.confirmation_number_outlined, size: 19)),
                     keyboardType: TextInputType.number,
                     onChanged: (v) => _batchReferenceId = int.tryParse(v),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Start Batch Session'),
+                    width: 250,
+                    child: PrimaryButton(
+                      label: 'Start Batch Session',
+                      icon: Icons.play_arrow_rounded,
+                      height: 48,
                       onPressed: _startBatchSession,
-                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                     ),
                   ),
                 ],
@@ -609,67 +636,96 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
           ),
         ] else ...[
           // Active batch session
-          Card(
-            margin: const EdgeInsets.all(16),
-            color: Colors.blue.withValues(alpha: 0.1),
-            child: Padding(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SurfaceCard(
+              gradient: AppGradients.soft(AppColors.teal),
+              border: Border.all(color: AppColors.teal.withValues(alpha: 0.25)),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Active Session: ${_activeBatchSession!.sessionNumber}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          Text('Type: ${_activeBatchSession!.sessionType} | Scanned: ${_activeBatchSession!.totalScanned} | Matched: ${_activeBatchSession!.totalMatched} | Mismatched: ${_activeBatchSession!.totalMismatched}'),
-                        ],
+                      const AppIconTile(Icons.qr_code_scanner_rounded, AppColors.teal, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Active session', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.3)),
+                            const SizedBox(height: 2),
+                            Text(
+                              _activeBatchSession!.sessionNumber,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
+                            ),
+                          ],
+                        ),
                       ),
-                      ElevatedButton.icon(
-                        icon: const Icon(Icons.check),
-                        label: const Text('Complete'),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
                         onPressed: _completeBatchSession,
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                        ),
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: const Text('Complete'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      _inlineMeta(Icons.category_outlined, _activeBatchSession!.sessionType ?? '-'),
+                      _inlineMeta(Icons.qr_code, 'Scanned: ${_activeBatchSession!.totalScanned}'),
+                      _inlineMeta(Icons.check_circle_rounded, 'Matched: ${_activeBatchSession!.totalMatched}'),
+                      _inlineMeta(Icons.error_rounded, 'Mismatched: ${_activeBatchSession!.totalMismatched}'),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   // Scan input for batch
                   TextFormField(
                     decoration: const InputDecoration(
                       labelText: 'Scan Barcode',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.qr_code_scanner),
+                      hintText: 'Enter a value and press enter to add it',
+                      prefixIcon: Icon(Icons.qr_code_scanner_rounded),
                     ),
                     onFieldSubmitted: _addToBatchScan,
                     autofocus: true,
                   ),
                   const SizedBox(height: 16),
                   // Scanned items list
-                  const Text('Scanned Items', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Scanned Items', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink)),
                   const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _batchItems.length,
-                      itemBuilder: (context, index) {
-                        final item = _batchItems[index];
-                        return ListTile(
-                          leading: Icon(
-                            item.matched == 1 ? Icons.check_circle : Icons.error,
-                            color: item.matched == 1 ? Colors.green : Colors.red,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: _batchItems.isEmpty
+                        ? Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.line),
+                            ),
+                            child: Text(
+                              'No items scanned yet — enter a barcode above to add it to the session.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted),
+                            ),
+                          )
+                        : ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: _batchItems.length,
+                            itemBuilder: (context, index) => _batchItemRow(_batchItems[index]),
                           ),
-                          title: Text(item.barcodeValue ?? 'N/A'),
-                          subtitle: Text('Expected: ${item.expectedQuantity} | Scanned: ${item.scannedQuantity}'),
-                          trailing: Chip(
-                            label: Text(item.status, style: const TextStyle(fontSize: 10, color: Colors.white)),
-                            backgroundColor: item.matched == 1 ? Colors.green : Colors.red,
-                          ),
-                        );
-                      },
-                    ),
                   ),
                 ],
               ),
@@ -679,105 +735,225 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
 
         // Past sessions
         Expanded(
-          child: Card(
-            margin: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+                child: SectionHeader(
+                  'Recent batch sessions',
+                  subtitle: '${_batchSessions.length} session${_batchSessions.length == 1 ? '' : 's'} recorded',
+                ),
+              ),
+              Expanded(
+                child: _batchSessions.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.inventory_2_outlined,
+                        title: 'No batch sessions yet',
+                        message: 'Start a batch scan session above to scan multiple barcodes in one go.',
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: _batchSessions.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) => _batchSessionCard(_batchSessions[index]),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _batchItemRow(BatchScanItem item) {
+    final matched = item.matched == 1;
+    final color = matched ? AppColors.success : AppColors.danger;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        radius: 14,
+        child: Row(
+          children: [
+            Icon(matched ? Icons.check_circle_rounded : Icons.error_rounded, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.barcodeValue ?? 'N/A',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink, fontFamily: 'monospace'),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Expected: ${item.expectedQuantity}  •  Scanned: ${item.scannedQuantity}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            StatusPill(item.status, color, compact: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _batchSessionCard(BatchScanSession s) {
+    final color = _getBatchStatusColor(s.status);
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconTile(Icons.inventory_2_rounded, color, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Recent Batch Sessions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.sessionNumber,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(s.status, color, compact: true),
+                  ],
                 ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _batchSessions.length,
-                    itemBuilder: (context, index) {
-                      final s = _batchSessions[index];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: _getBatchStatusColor(s.status).withValues(alpha: 0.2),
-                          child: Icon(Icons.inventory_2, color: _getBatchStatusColor(s.status)),
-                        ),
-                        title: Text(s.sessionNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${s.sessionType} | Scanned: ${s.totalScanned}/${s.totalExpected} | ${DateFormat('MMM dd, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(s.startedAt ?? 0))}'),
-                        trailing: Chip(
-                          label: Text(s.status, style: const TextStyle(fontSize: 10, color: Colors.white)),
-                          backgroundColor: _getBatchStatusColor(s.status),
-                        ),
-                      );
-                    },
-                  ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    _inlineMeta(Icons.category_outlined, s.sessionType ?? '-'),
+                    _inlineMeta(Icons.qr_code, 'Scanned ${s.totalScanned}/${s.totalExpected}'),
+                    _inlineMeta(Icons.schedule_outlined, DateFormat('MMM dd, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(s.startedAt ?? 0))),
+                  ],
                 ),
               ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildPrintLabelsTab() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Label Printing', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('New Print Job'),
-                onPressed: _createPrintJob,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: SectionHeader(
+            'Label printing',
+            subtitle: '${_printJobs.length} print job${_printJobs.length == 1 ? '' : 's'} in the queue',
+            trailing: FilledButton.icon(
+              onPressed: _createPrintJob,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               ),
-            ],
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('New Job'),
+            ),
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _printJobs.length,
-            itemBuilder: (context, index) {
-              final job = _printJobs[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: _getPrintJobStatusColor(job.status).withValues(alpha: 0.2),
-                    child: Icon(Icons.print, color: _getPrintJobStatusColor(job.status)),
-                  ),
-                  title: Text(job.jobNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Type: ${job.entityType} | Copies: ${job.copies} | Printer: ${job.printerName ?? 'Default'}'),
-                      Text('Printed: ${job.printedCount} | Failed: ${job.failedCount}'),
-                    ],
-                  ),
-                  trailing: Chip(
-                    label: Text(job.status, style: const TextStyle(fontSize: 10, color: Colors.white)),
-                    backgroundColor: _getPrintJobStatusColor(job.status),
-                  ),
+          child: _printJobs.isEmpty
+              ? const EmptyState(
+                  icon: Icons.print_outlined,
+                  title: 'No print jobs yet',
+                  message: 'Create a print job to generate barcode labels for your inventory, gatepasses and shipments.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  itemCount: _printJobs.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) => _printJobCard(_printJobs[index]),
                 ),
-              );
-            },
-          ),
         ),
       ],
     );
   }
 
+  Widget _printJobCard(LabelPrintJob job) {
+    final color = _getPrintJobStatusColor(job.status);
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconTile(Icons.print_rounded, color, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        job.jobNumber,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(job.status, color, compact: true),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    _inlineMeta(Icons.category_outlined, job.entityType),
+                    _inlineMeta(Icons.copy_all_outlined, 'Copies ${job.copies}'),
+                    _inlineMeta(Icons.print_outlined, job.printerName ?? 'Default'),
+                    _inlineMeta(Icons.check_circle_rounded, 'Printed ${job.printedCount}'),
+                    _inlineMeta(Icons.error_rounded, 'Failed ${job.failedCount}'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHistoryTab() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: DropdownButtonFormField<String>(
-            value: _scanType,
-            decoration: const InputDecoration(labelText: 'Filter by Scan Type', border: OutlineInputBorder()),
-            items: ['ALL', 'RECEIVING', 'PICKING', 'PACKING', 'DISPATCH', 'TRANSFER', 'CYCLE_COUNT', 'GATEPASS_VERIFY']
-                .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-            onChanged: (v) => setState(() => _scanType = v!),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: SurfaceCard(
+            padding: const EdgeInsets.all(14),
+            child: DropdownButtonFormField<String>(
+              value: _scanType,
+              decoration: const InputDecoration(labelText: 'Filter by Scan Type', prefixIcon: Icon(Icons.filter_alt_outlined, size: 19)),
+              items: ['ALL', 'RECEIVING', 'PICKING', 'PACKING', 'DISPATCH', 'TRANSFER', 'CYCLE_COUNT', 'GATEPASS_VERIFY']
+                  .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+              onChanged: (v) => setState(() => _scanType = v!),
+            ),
           ),
         ),
         Expanded(
@@ -790,23 +966,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
               final scans = snapshot.data!;
-              return ListView.builder(
+              if (scans.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.history_rounded,
+                  title: 'No scans found',
+                  message: 'Scans from the last 7 days will appear here once you start scanning barcodes.',
+                );
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 itemCount: scans.length,
-                itemBuilder: (context, index) {
-                  final scan = scans[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: scan.status == 'SUCCESS' ? Colors.green.withValues(alpha: 0.2) : Colors.red.withValues(alpha: 0.2),
-                      child: Icon(Icons.qr_code, color: scan.status == 'SUCCESS' ? Colors.green : Colors.red),
-                    ),
-                    title: Text(scan.barcodeValue, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
-                    subtitle: Text('${scan.entityType ?? 'N/A'} | ${scan.scanType ?? 'N/A'} | ${DateFormat('MMM dd, HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(scan.timestamp))}'),
-                    trailing: Chip(
-                      label: Text(scan.status, style: const TextStyle(fontSize: 10, color: Colors.white)),
-                      backgroundColor: scan.status == 'SUCCESS' ? Colors.green : Colors.red,
-                    ),
-                  );
-                },
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) => _scanHistoryCard(scans[index]),
               );
             },
           ),
@@ -815,12 +986,64 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
     );
   }
 
+  Widget _scanHistoryCard(BarcodeScan scan) {
+    final success = scan.status == 'SUCCESS';
+    final color = success ? AppColors.success : AppColors.danger;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(13),
+      radius: 18,
+      child: Row(
+        children: [
+          AppIconTile(success ? Icons.check_circle_rounded : Icons.qr_code, color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  scan.barcodeValue,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink, fontFamily: 'monospace'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${scan.entityType ?? 'N/A'}  •  ${scan.scanType ?? 'N/A'}  •  ${DateFormat('MMM dd, HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(scan.timestamp))}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          StatusPill(scan.status, color, compact: true),
+        ],
+      ),
+    );
+  }
+
   Widget _buildActionButton(String label, IconData icon, VoidCallback onPressed) {
-    return ElevatedButton.icon(
-      icon: Icon(icon),
-      label: Text(label),
+    return FilledButton.icon(
       onPressed: onPressed,
-      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
+  }
+
+  Widget _inlineMeta(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: AppColors.muted),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.slate)),
+      ],
     );
   }
 
@@ -830,8 +1053,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 100, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.grey))),
-          Expanded(child: Text(value, style: const TextStyle(fontFamily: 'monospace'))),
+          SizedBox(
+            width: 100,
+            child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.ink),
+            ),
+          ),
         ],
       ),
     );
@@ -839,21 +1070,21 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> with Single
 
   Color _getBatchStatusColor(String status) {
     switch (status) {
-      case 'COMPLETED': return Colors.green;
-      case 'IN_PROGRESS': return Colors.blue;
-      case 'CANCELLED': return Colors.red;
-      default: return Colors.grey;
+      case 'COMPLETED': return AppColors.success;
+      case 'IN_PROGRESS': return AppColors.cyan;
+      case 'CANCELLED': return AppColors.danger;
+      default: return AppColors.muted;
     }
   }
 
   Color _getPrintJobStatusColor(String status) {
     switch (status) {
-      case 'COMPLETED': return Colors.green;
-      case 'PRINTING': return Colors.blue;
-      case 'QUEUED': return Colors.orange;
-      case 'FAILED': return Colors.red;
-      case 'CANCELLED': return Colors.grey;
-      default: return Colors.grey;
+      case 'COMPLETED': return AppColors.success;
+      case 'PRINTING': return AppColors.cyan;
+      case 'QUEUED': return AppColors.amber;
+      case 'FAILED': return AppColors.danger;
+      case 'CANCELLED': return AppColors.muted;
+      default: return AppColors.muted;
     }
   }
 }
@@ -892,14 +1123,14 @@ class _PrintJobDialogState extends State<_PrintJobDialog> {
           children: [
             DropdownButtonFormField<BarcodeDefinition>(
               value: _selectedDefinition,
-              decoration: const InputDecoration(labelText: 'Label Template', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Label Template', prefixIcon: Icon(Icons.label_outline_rounded, size: 19)),
               items: widget.definitions.map((d) => DropdownMenuItem(value: d, child: Text(d.name))).toList(),
               onChanged: (v) => setState(() => _selectedDefinition = v),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _entityType,
-              decoration: const InputDecoration(labelText: 'Entity Type', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Entity Type', prefixIcon: Icon(Icons.category_outlined, size: 19)),
               items: ['ITEM', 'GATEPASS', 'SHIPMENT', 'LOCATION', 'PALLET', 'BATCH', 'VEHICLE']
                   .map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
               onChanged: (v) => setState(() => _entityType = v!),
@@ -908,14 +1139,14 @@ class _PrintJobDialogState extends State<_PrintJobDialog> {
             TextFormField(
               decoration: const InputDecoration(
                 labelText: 'Entity IDs (JSON Array)',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.data_object_rounded, size: 19),
                 hintText: '[1, 2, 3]',
               ),
               onChanged: (v) => _entityIds = v,
             ),
             const SizedBox(height: 12),
             TextFormField(
-              decoration: const InputDecoration(labelText: 'Copies', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Copies', prefixIcon: Icon(Icons.copy_all_outlined, size: 19)),
               keyboardType: TextInputType.number,
               initialValue: '1',
               onChanged: (v) => _copies = int.tryParse(v) ?? 1,
@@ -923,7 +1154,7 @@ class _PrintJobDialogState extends State<_PrintJobDialog> {
             const SizedBox(height: 12),
             DropdownButtonFormField<PrinterConfig>(
               value: _selectedPrinter,
-              decoration: const InputDecoration(labelText: 'Printer', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Printer', prefixIcon: Icon(Icons.print_outlined, size: 19)),
               items: widget.printers.map((p) => DropdownMenuItem(value: p, child: Text(p.name))).toList(),
               onChanged: (v) => setState(() => _selectedPrinter = v),
             ),

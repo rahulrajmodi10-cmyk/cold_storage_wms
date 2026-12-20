@@ -11,6 +11,8 @@ import 'package:sqflite/sqflite.dart';
 import '../service_locator.dart';
 import '../services/storage_map_service.dart';
 import '../models/storage_block.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 const Map<String, (int, int)> _zoneTempPresets = {
   // zone: (minC, maxC)
@@ -28,13 +30,13 @@ Color _zoneColor(String zone) {
     case 'frozen':
       return const Color(0xFF2563EB);
     case 'chill':
-      return const Color(0xFF0891B2);
+      return AppColors.cyan;
     case 'controlled':
       return const Color(0xFF059669);
     case 'ambient':
-      return const Color(0xFFD97706);
+      return AppColors.amber;
     default:
-      return const Color(0xFF64748B);
+      return AppColors.muted;
   }
 }
 
@@ -125,19 +127,37 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
-        title: const Text('Storage Map'),
+        toolbarHeight: 66,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Storage Map',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3),
+            ),
+            Text(
+              'Floor-wise chambers, racks and utilization',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded, size: 21)),
           if (_canEdit)
-            IconButton(
-              tooltip: 'Add block',
-              onPressed: () => _showBlockForm(),
-              icon: const Icon(Icons.add),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: IconButton.filled(
+                tooltip: 'Add block',
+                onPressed: () => _showBlockForm(),
+                icon: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+              ),
             ),
         ],
       ),
-      body: _buildBody(),
+      body: AppBackground(child: _buildBody()),
     );
   }
 
@@ -145,32 +165,31 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 48),
-              const SizedBox(height: 12),
-              Text('Could not load the storage map.\n$_error', textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
-            ],
+        child: EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Could not load the storage map',
+          message: _error!,
+          action: FilledButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Retry'),
           ),
         ),
       );
     }
     if (_floors.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.map_outlined, size: 56, color: Colors.grey),
-            const SizedBox(height: 12),
-            const Text('No storage blocks yet.'),
-            const SizedBox(height: 8),
-            if (_canEdit) ElevatedButton.icon(onPressed: () => _showBlockForm(), icon: const Icon(Icons.add), label: const Text('Add your first block')),
-          ],
+        child: EmptyState(
+          icon: Icons.map_outlined,
+          title: 'No storage blocks yet.',
+          message: 'Add your first storage block to start mapping chambers, rack locations and utilization on the floor plan.',
+          action: _canEdit
+              ? FilledButton.icon(
+                  onPressed: () => _showBlockForm(),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Add your first block'),
+                )
+              : null,
         ),
       );
     }
@@ -180,8 +199,10 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
     final utilPct = totalCap > 0 ? totalUtil / totalCap : 0.0;
 
     return RefreshIndicator(
+      color: AppColors.teal,
       onRefresh: _load,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
           _statsRow(totalCap, totalUtil, utilPct),
@@ -189,10 +210,10 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
           TextField(
             decoration: InputDecoration(
               hintText: 'Search block code, name or zone…',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _query.isEmpty
                   ? null
-                  : IconButton(onPressed: () => setState(() => _query = ''), icon: const Icon(Icons.clear)),
+                  : IconButton(onPressed: () => setState(() => _query = ''), icon: const Icon(Icons.close_rounded, size: 19)),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -221,16 +242,30 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
           const SizedBox(height: 10),
           _legend(),
           const SizedBox(height: 18),
-          Text(
-            'Blocks on ${_selectedFloor ?? ''} (${_floorBlocks.length})',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          SectionHeader(
+            'Blocks on ${_selectedFloor ?? ''}',
+            subtitle: '${_floorBlocks.length} block${_floorBlocks.length == 1 ? '' : 's'} on this floor',
           ),
-          const SizedBox(height: 8),
-          for (final b in _floorBlocks) _blockTile(b),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+          if (_floorBlocks.isEmpty)
+            const SurfaceCard(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: EmptyState(
+                icon: Icons.filter_alt_off_rounded,
+                title: 'No blocks match',
+                message: 'No blocks on this floor match the current search.',
+              ),
+            )
+          else
+            for (final b in _floorBlocks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _blockTile(b),
+              ),
+          const SizedBox(height: 6),
           const Text(
             'Tap any block for capacity, rack locations, stored items and its latest temperature reading.',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ],
       ),
@@ -238,103 +273,124 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
   }
 
   Widget _statsRow(double totalCap, double totalUtil, double utilPct) {
-    Widget stat(String label, String value, IconData icon) => Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              child: Column(
-                children: [
-                  Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(height: 4),
-                  Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ],
-              ),
+    Widget stat(String label, String value, IconData icon, Color color) => Expanded(
+          child: SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            radius: 16,
+            child: Column(
+              children: [
+                AppIconTile(icon, color, size: 32),
+                const SizedBox(height: 7),
+                Text(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.ink, letterSpacing: -0.2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
         );
     return Row(
       children: [
-        stat('Capacity', _fmtQty(totalCap), Icons.inventory_2_outlined),
+        stat('Capacity', _fmtQty(totalCap), Icons.inventory_2_outlined, AppColors.teal),
         const SizedBox(width: 8),
-        stat('Utilized', '${_fmtQty(totalUtil)} (${(utilPct * 100).toStringAsFixed(0)}%)', Icons.pie_chart_outline),
+        stat('Utilized', '${_fmtQty(totalUtil)} (${(utilPct * 100).toStringAsFixed(0)}%)', Icons.pie_chart_outline, AppColors.cyan),
         const SizedBox(width: 8),
-        stat('Free', _fmtQty(totalCap - totalUtil), Icons.event_available_outlined),
+        stat('Free', _fmtQty(totalCap - totalUtil), Icons.event_available_outlined, AppColors.success),
         const SizedBox(width: 8),
-        stat('Blocks', '${_allBlocks.length} · ${_floors.length} floors', Icons.map_outlined),
+        stat('Blocks', '${_allBlocks.length} · ${_floors.length} floors', Icons.map_outlined, AppColors.indigo),
       ],
     );
   }
 
   Widget _mapCard() {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.maps_home_work_outlined),
-                const SizedBox(width: 8),
-                Text(_selectedFloor ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const Spacer(),
-                Text('${_floorBlocks.length} blocks', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            AspectRatio(
-              aspectRatio: StorageMapLayout.cols / StorageMapLayout.rows,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final cellW = constraints.maxWidth / StorageMapLayout.cols;
-                  final cellH = constraints.maxHeight / StorageMapLayout.rows;
-                  return Stack(
-                    children: [
-                      // Floor plate with a subtle grid
-                      Positioned.fill(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
-                          ),
-                        ),
-                      ),
-                      for (var x = 1; x < StorageMapLayout.cols; x++)
-                        Positioned(left: x * cellW, top: 0, bottom: 0, child: Container(width: 1, color: const Color(0xFFE2E8F0))),
-                      for (var y = 1; y < StorageMapLayout.rows; y++)
-                        Positioned(top: y * cellH, left: 0, right: 0, child: Container(height: 1, color: const Color(0xFFE2E8F0))),
-                      for (final b in _floorBlocks)
-                        Positioned(
-                          left: b.gridX * cellW + 2,
-                          top: b.gridY * cellH + 2,
-                          width: b.gridW * cellW - 4,
-                          height: b.gridH * cellH - 4,
-                          child: _blockRect(b),
-                        ),
-                      // Entrance marker (bottom centre = dock side)
-                      Positioned(
-                        bottom: 4,
-                        left: constraints.maxWidth / 2 - 30,
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.door_front_door_outlined, size: 13, color: Color(0xFF64748B)),
-                            SizedBox(width: 3),
-                            Text('Entrance / Dock', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
+    return SurfaceCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const AppIconTile(Icons.maps_home_work_rounded, AppColors.teal, size: 38),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _selectedFloor ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.ink, letterSpacing: -0.2),
+                    ),
+                    Text(
+                      '${_floorBlocks.length} blocks',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          AspectRatio(
+            aspectRatio: StorageMapLayout.cols / StorageMapLayout.rows,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cellW = constraints.maxWidth / StorageMapLayout.cols;
+                final cellH = constraints.maxHeight / StorageMapLayout.rows;
+                return Stack(
+                  children: [
+                    // Floor plate with a subtle grid
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.frost,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                      ),
+                    ),
+                    for (var x = 1; x < StorageMapLayout.cols; x++)
+                      Positioned(left: x * cellW, top: 0, bottom: 0, child: Container(width: 1, color: AppColors.line)),
+                    for (var y = 1; y < StorageMapLayout.rows; y++)
+                      Positioned(top: y * cellH, left: 0, right: 0, child: Container(height: 1, color: AppColors.line)),
+                    for (final b in _floorBlocks)
+                      Positioned(
+                        left: b.gridX * cellW + 2,
+                        top: b.gridY * cellH + 2,
+                        width: b.gridW * cellW - 4,
+                        height: b.gridH * cellH - 4,
+                        child: _blockRect(b),
+                      ),
+                    // Entrance marker (bottom centre = dock side)
+                    Positioned(
+                      bottom: 4,
+                      left: constraints.maxWidth / 2 - 30,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.door_front_door_outlined, size: 13, color: AppColors.muted),
+                          SizedBox(width: 3),
+                          Text('Entrance / Dock', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 6),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+        ],
       ),
     );
   }
@@ -344,7 +400,7 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
     final dimmed = _query.trim().isNotEmpty && !_matches(b);
     final selected = b.id != null && b.id == _selectedBlockId;
     final alpha = dimmed ? 0.18 : 0.45 + 0.5 * b.utilizationRatio;
-    final textColor = color.computeLuminance() > 0.45 ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = color.computeLuminance() > 0.45 ? AppColors.ink : Colors.white;
     return Material(
       color: color.withValues(alpha: alpha),
       borderRadius: BorderRadius.circular(10),
@@ -402,28 +458,41 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
   Widget _legend() {
     final zonesPresent = _floorBlocks.map((b) => b.zone).toSet().toList()..sort();
     final zones = zonesPresent.isEmpty ? StorageBlock.zones : zonesPresent;
-    return Wrap(
-      spacing: 12,
-      runSpacing: 6,
-      children: [
-        for (final z in zones)
-          Row(
+    return SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      radius: 16,
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final z in zones)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: _zoneColor(z),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: _zoneColor(z).withValues(alpha: 0.4)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(z, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate)),
+              ],
+            ),
+          const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 12, height: 12, decoration: BoxDecoration(color: _zoneColor(z), borderRadius: BorderRadius.circular(3))),
-              const SizedBox(width: 5),
-              Text(z, style: const TextStyle(fontSize: 12)),
+              Icon(Icons.info_outline, size: 14, color: AppColors.muted),
+              SizedBox(width: 5),
+              Text('Darker = fuller', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted)),
             ],
           ),
-        const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.info_outline, size: 13, color: Colors.grey),
-            SizedBox(width: 4),
-            Text('Darker = fuller', style: TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -432,36 +501,73 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
     final dimmed = _query.trim().isNotEmpty && !_matches(b);
     return Opacity(
       opacity: dimmed ? 0.35 : 1,
-      child: Card(
-        child: ListTile(
-          leading: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(10)),
-            child: Text(b.code, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-          title: Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${b.zone} • ${b.tempRangeLabel} • ${_fmtQty(b.currentUtilization)}/${_fmtQty(b.capacity)}'),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 64,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('${(b.utilizationRatio * 100).toStringAsFixed(0)}%', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 3),
-                    LinearProgressIndicator(value: b.utilizationRatio, color: color, backgroundColor: color.withValues(alpha: 0.18)),
-                  ],
-                ),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(12),
+        radius: 18,
+        onTap: () => _showBlockDetails(b),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: AppGradients.soft(color),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: color.withValues(alpha: 0.35)),
               ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-          onTap: () => _showBlockDetails(b),
+              child: Text(
+                b.code,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color.computeLuminance() > 0.45 ? AppColors.ink : color, fontWeight: FontWeight.w800, fontSize: 12.5),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    b.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.1),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${b.zone} • ${b.tempRangeLabel} • ${_fmtQty(b.currentUtilization)}/${_fmtQty(b.capacity)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 64,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${(b.utilizationRatio * 100).toStringAsFixed(0)}%',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.ink),
+                  ),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: b.utilizationRatio,
+                    color: color,
+                    backgroundColor: color.withValues(alpha: 0.18),
+                    minHeight: 5,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
         ),
       ),
     );
@@ -498,7 +604,13 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
                       return const Center(child: CircularProgressIndicator());
                     }
                     if (snapshot.hasError || !snapshot.hasData) {
-                      return Center(child: Text('Could not load block details.\n${snapshot.error ?? ''}', textAlign: TextAlign.center));
+                      return Center(
+                        child: Text(
+                          'Could not load block details.\n${snapshot.error ?? ''}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.muted),
+                        ),
+                      );
                     }
                     final d = snapshot.data!;
                     final b = d.block;
@@ -510,109 +622,175 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-                              child: Text(b.code, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                gradient: AppGradients.soft(color),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: color.withValues(alpha: 0.35)),
+                              ),
+                              child: Text(
+                                b.code,
+                                style: TextStyle(color: color.computeLuminance() > 0.45 ? AppColors.ink : color, fontWeight: FontWeight.w800, fontSize: 16),
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                  Text('${b.floor} • ${b.zone}', style: const TextStyle(color: Colors.grey)),
+                                  Text(
+                                    b.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.2),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${b.floor} • ${b.zone}',
+                                    style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                                  ),
                                 ],
                               ),
                             ),
                             if (_canEdit) IconButton(tooltip: 'Edit block', onPressed: () async {
                               Navigator.pop(ctx);
                               await _showBlockForm(existing: b);
-                            }, icon: const Icon(Icons.edit_outlined)),
+                            }, icon: const Icon(Icons.edit_outlined, size: 21)),
                             if (_canEdit) IconButton(tooltip: 'Delete block', onPressed: () async {
                               final ok = await _confirmDelete(b);
                               if (ok && ctx.mounted) Navigator.pop(ctx);
-                            }, icon: const Icon(Icons.delete_outline, color: Colors.red)),
+                            }, icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 21)),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            Chip(avatar: const Icon(Icons.thermostat, size: 16), label: Text(b.tempRangeLabel)),
+                            Chip(
+                              avatar: const Icon(Icons.thermostat, size: 16, color: AppColors.teal),
+                              label: Text(b.tempRangeLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
                             if (d.latestTemperature != null)
                               Chip(
-                                avatar: const Icon(Icons.device_thermostat, size: 16),
-                                label: Text('Now ${d.latestTemperature!.toStringAsFixed(1)}°C'
-                                    '${d.latestHumidity != null ? ' • ${d.latestHumidity!.toStringAsFixed(0)}% RH' : ''}'),
+                                avatar: const Icon(Icons.device_thermostat, size: 16, color: AppColors.cyan),
+                                label: Text(
+                                  'Now ${d.latestTemperature!.toStringAsFixed(1)}°C'
+                                      '${d.latestHumidity != null ? ' • ${d.latestHumidity!.toStringAsFixed(0)}% RH' : ''}',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
                               ),
-                            Chip(avatar: const Icon(Icons.location_on_outlined, size: 16), label: Text('${d.locations.length} locations')),
-                            Chip(avatar: const Icon(Icons.inventory_2_outlined, size: 16), label: Text('${d.items.length} items • ${_fmtQty(d.totalItemQuantity.toDouble())} units')),
+                            Chip(
+                              avatar: const Icon(Icons.location_on_outlined, size: 16, color: AppColors.indigo),
+                              label: Text('${d.locations.length} locations', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
+                            Chip(
+                              avatar: const Icon(Icons.inventory_2_outlined, size: 16, color: AppColors.violet),
+                              label: Text('${d.items.length} items • ${_fmtQty(d.totalItemQuantity.toDouble())} units', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Capacity used', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                            Text('${_fmtQty(b.currentUtilization)} / ${_fmtQty(b.capacity)}  •  ${_fmtQty(b.freeCapacity)} free'),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(value: b.utilizationRatio, color: color, backgroundColor: color.withValues(alpha: 0.15), minHeight: 8, borderRadius: BorderRadius.circular(4)),
-                        const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            Text('Rack locations in this block', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                            const Spacer(),
-                            if (_canEdit)
-                              TextButton.icon(
-                                onPressed: () => _showAssignDialog(b, refresh),
-                                icon: const Icon(Icons.link, size: 18),
-                                label: const Text('Assign location'),
+                            const Text('Capacity used', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                            Flexible(
+                              child: Text(
+                                '${_fmtQty(b.currentUtilization)} / ${_fmtQty(b.capacity)}  •  ${_fmtQty(b.freeCapacity)} free',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.slate),
                               ),
+                            ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: b.utilizationRatio,
+                          color: color,
+                          backgroundColor: color.withValues(alpha: 0.15),
+                          minHeight: 8,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        const SizedBox(height: 20),
+                        SectionHeader(
+                          'Rack locations in this block',
+                          trailing: _canEdit
+                              ? TextButton.icon(
+                                  onPressed: () => _showAssignDialog(b, refresh),
+                                  icon: const Icon(Icons.link, size: 17),
+                                  label: const Text('Assign location'),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(height: 4),
                         if (d.locations.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
-                            child: Text('No rack locations assigned yet. Use “Assign location” to place rack-shelf-bin locations on this map.', style: TextStyle(color: Colors.grey)),
+                            child: Text(
+                              'No rack locations assigned yet. Use “Assign location” to place rack-shelf-bin locations on this map.',
+                              style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.45),
+                            ),
                           )
                         else
-                          for (final loc in d.locations)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.view_module_outlined),
-                              title: Text(loc.displayName),
-                              subtitle: Text('${loc.zone} • ${_fmtQty(loc.currentUtilization)}/${_fmtQty(loc.capacity)} used'),
-                              trailing: _canEdit
-                                  ? IconButton(
-                                      tooltip: 'Remove from block',
-                                      onPressed: () async {
-                                        await _service.assignLocationToBlock(loc.id!, null, userId: widget.userId);
-                                        refresh();
-                                      },
-                                      icon: const Icon(Icons.link_off, size: 18),
-                                    )
-                                  : null,
+                          SurfaceCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                            radius: 16,
+                            child: Column(
+                              children: [
+                                for (final loc in d.locations)
+                                  ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.view_module_outlined, size: 20),
+                                    title: Text(loc.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text('${loc.zone} • ${_fmtQty(loc.currentUtilization)}/${_fmtQty(loc.capacity)} used'),
+                                    trailing: _canEdit
+                                        ? IconButton(
+                                            tooltip: 'Remove from block',
+                                            onPressed: () async {
+                                              await _service.assignLocationToBlock(loc.id!, null, userId: widget.userId);
+                                              refresh();
+                                            },
+                                            icon: const Icon(Icons.link_off, size: 18),
+                                          )
+                                        : null,
+                                  ),
+                              ],
                             ),
-                        const SizedBox(height: 16),
-                        Text('Items stored here', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                          ),
+                        const SizedBox(height: 18),
+                        const SectionHeader('Items stored here'),
                         const SizedBox(height: 4),
                         if (d.items.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
-                            child: Text('No items are currently stored at locations in this block.', style: TextStyle(color: Colors.grey)),
+                            child: Text(
+                              'No items are currently stored at locations in this block.',
+                              style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                            ),
                           )
                         else
-                          for (final item in d.items)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.inventory_outlined),
-                              title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              subtitle: Text('${item.sku}${locById[item.locationId] != null ? ' • ${locById[item.locationId]!.displayName}' : ''}'),
-                              trailing: Text('${_fmtQty(item.quantity.toDouble())} ${item.unit}'),
+                          SurfaceCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                            radius: 16,
+                            child: Column(
+                              children: [
+                                for (final item in d.items)
+                                  ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.inventory_outlined, size: 20),
+                                    title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text('${item.sku}${locById[item.locationId] != null ? ' • ${locById[item.locationId]!.displayName}' : ''}'),
+                                    trailing: Text(
+                                      '${_fmtQty(item.quantity.toDouble())} ${item.unit}',
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink),
+                                    ),
+                                  ),
+                              ],
                             ),
+                          ),
                       ],
                     );
                   },
@@ -668,7 +846,11 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
         content: Text('${block.name} on ${block.floor} will be removed from the map. Its rack locations are kept and become unassigned.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -829,7 +1011,7 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
                         Expanded(child: numField('Utilized', utilC)),
                       ]),
                       const SizedBox(height: 12),
-                      const Align(alignment: Alignment.centerLeft, child: Text('Position on floor plan (grid cells)', style: TextStyle(fontWeight: FontWeight.bold))),
+                      const Align(alignment: Alignment.centerLeft, child: Text('Position on floor plan (grid cells)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.ink))),
                       const SizedBox(height: 4),
                       Row(children: [
                         Expanded(child: numField('X', xC, integer: true)),
@@ -841,7 +1023,7 @@ class _StorageMapScreenState extends State<StorageMapScreen> {
                         Expanded(child: numField('Height', hC, integer: true)),
                       ]),
                       const SizedBox(height: 4),
-                      const Text('Grid is 12 wide × 8 tall. Leave X/Y at the suggested free spot unless you want a specific place.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      const Text('Grid is 12 wide × 8 tall. Leave X/Y at the suggested free spot unless you want a specific place.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
                     ],
                   ),
                 ),

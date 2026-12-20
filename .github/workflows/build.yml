@@ -372,25 +372,43 @@ jobs:
         run: |
           echo "=== Verifying downloaded APK artifacts ==="
           ls -la artifacts/apks/
+      - name: Rename artifacts with app version (LedgerMate style)
+        id: version
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p artifacts/named
+          cd artifacts/apks
+          cp app-arm64-v8a-release.apk "../named/ColdStorageWMS-$VERSION.apk"
+          cp app-arm64-v8a-release.apk "../named/ColdStorageWMS-$VERSION-arm64-v8a.apk"
+          cp app-armeabi-v7a-release.apk "../named/ColdStorageWMS-$VERSION-armeabi-v7a.apk"
+          cp app-x86_64-release.apk "../named/ColdStorageWMS-$VERSION-x86_64.apk"
+          cp app-release.aab "../named/ColdStorageWMS-$VERSION.aab"
+          ls -la ../named/
+      - name: Resolve release notes
+        id: notes
+        run: |
+          NOTES="RELEASE_NOTES_${{ steps.version.outputs.version }}.md"
+          if [ ! -f "$NOTES" ]; then
+            NOTES=/tmp/release_notes.md
+            cat > "$NOTES" <<EOF
+          ## Cold Storage Warehouse Management System
+
+          ### Downloads
+          - **Android APK (arm64)**: \`ColdStorageWMS-${{ steps.version.outputs.version }}.apk\`
+          - **Android APKs**: arm64-v8a, armeabi-v7a, x86_64
+          - **Android App Bundle**: \`ColdStorageWMS-${{ steps.version.outputs.version }}.aab\`
+          EOF
+          fi
+          echo "body_path=$NOTES" >> "$GITHUB_OUTPUT"
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Cold Storage WMS ${{ github.ref_name }}
-          body: |
-            ## Cold Storage Warehouse Management System
-
-            ### Downloads
-            - **Android APKs** (arm64, arm32, x64): `app-release-*.apk`
-            - **Android App Bundle**: `app-release.aab`
-
-            ### Installation
-            ```bash
-            # Android
-            adb install artifacts/apks/app-release-arm64-v8a.apk
-            ```
+          body_path: ${{ steps.notes.outputs.body_path }}
           files: |
-            artifacts/apks/*.apk
-            artifacts/apks/*.aab
+            artifacts/named/*.apk
+            artifacts/named/*.aab
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -131,8 +131,8 @@ class StockLoanService {
     ];
   }
 
-  Future<double> _pledgedQtyForItem(int itemId, {int? excludeLoanId}) async {
-    final rows = await db.rawQuery('''
+  Future<double> _pledgedQtyForItem(int itemId, {int? excludeLoanId, DatabaseExecutor? exec}) async {
+    final rows = await (exec ?? db).rawQuery('''
       SELECT COALESCE(SUM(lc.quantity), 0) AS qty
       FROM loan_collateral lc
       JOIN stock_loans sl ON sl.id = lc.loan_id
@@ -198,37 +198,39 @@ class StockLoanService {
     }
     final lines = merged.values.toList();
 
-    // Validate ownership and availability against current stock.
-    var assessedTotal = 0.0;
-    for (final line in lines) {
-      final rows = await db.query('inventory_item', where: 'id = ?', whereArgs: [line.inventoryItemId]);
-      if (rows.isEmpty) throw ArgumentError('stock item ${line.inventoryItemId} not found');
-      final item = InventoryItem.fromMap(rows.first);
-      if (item.partyId != partyId) {
-        throw ArgumentError('stock "${item.name}" does not belong to this party; assign the party to the stock line first');
-      }
-      final pledged = await _pledgedQtyForItem(line.inventoryItemId);
-      final available = item.quantity.toDouble() - pledged;
-      if (line.quantity > available + 1e-9) {
-        throw ArgumentError('pledged quantity ${line.quantity} exceeds available stock ${available.clamp(0, double.infinity)} for "${item.name}"');
-      }
-      assessedTotal += line.assessedValue;
-    }
-
-    final lendable = assessedTotal * (1 - marginPercent / 100);
-    if (principalAmount > lendable + 0.01) {
-      throw ArgumentError(
-        'principal exceeds lendable value against pledged stock: '
-        'assessed ₹${assessedTotal.toStringAsFixed(0)} less ${marginPercent.toStringAsFixed(0)}% margin '
-        '= max ₹${lendable.toStringAsFixed(0)}',
-      );
-    }
-
     final dueDate = addMonths(disbursementDate, tenureMonths);
     final now = DateTime.now().millisecondsSinceEpoch;
     final year = disbursementDate.year;
 
     return db.transaction((txn) async {
+      // Validate ownership and availability *inside* the write
+      // transaction so a concurrent pledge/disbursement cannot slip
+      // between the check and the insert.
+      var assessedTotal = 0.0;
+      for (final line in lines) {
+        final rows = await txn.query('inventory_item', where: 'id = ?', whereArgs: [line.inventoryItemId]);
+        if (rows.isEmpty) throw ArgumentError('stock item ${line.inventoryItemId} not found');
+        final item = InventoryItem.fromMap(rows.first);
+        if (item.partyId != partyId) {
+          throw ArgumentError('stock "${item.name}" does not belong to this party; assign the party to the stock line first');
+        }
+        final pledged = await _pledgedQtyForItem(line.inventoryItemId, exec: txn);
+        final available = item.quantity.toDouble() - pledged;
+        if (line.quantity > available + 1e-9) {
+          throw ArgumentError('pledged quantity ${line.quantity} exceeds available stock ${available.clamp(0, double.infinity)} for "${item.name}"');
+        }
+        assessedTotal += line.assessedValue;
+      }
+
+      final lendable = assessedTotal * (1 - marginPercent / 100);
+      if (principalAmount > lendable + 0.01) {
+        throw ArgumentError(
+          'principal exceeds lendable value against pledged stock: '
+          'assessed ₹${assessedTotal.toStringAsFixed(0)} less ${marginPercent.toStringAsFixed(0)}% margin '
+          '= max ₹${lendable.toStringAsFixed(0)}',
+        );
+      }
+
       final countRows = await txn.rawQuery(
         "SELECT COUNT(*) AS c FROM stock_loans WHERE loan_number LIKE ?",
         ['LN-$year-%'],

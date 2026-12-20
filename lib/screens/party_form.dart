@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import '../services/finance_service.dart';
 import '../models/finance_models.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
 
 class PartyForm extends StatefulWidget {
   final FinanceService financeService;
@@ -79,138 +81,147 @@ class _PartyFormState extends State<PartyForm> {
     final isEdit = widget.party != null;
 
     return Scaffold(
+      backgroundColor: AppColors.frost,
       appBar: AppBar(
         title: Text(isEdit ? 'Edit Party' : 'Add Party'),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                  labelText: 'Name *', border: OutlineInputBorder()),
-              validator: (v) => v?.trim().isEmpty ?? true ? 'Required' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              value: _type,
-              decoration: const InputDecoration(
-                  labelText: 'Type *', border: OutlineInputBorder()),
-              items: const ['CUSTOMER', 'VENDOR', 'BOTH']
-                  .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                  .toList(),
-              onChanged: (v) => setState(() => _type = v!),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _gstinController,
-              decoration: const InputDecoration(
-                  labelText: 'GSTIN', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _panController,
-              decoration: const InputDecoration(
-                  labelText: 'PAN', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _contactPersonController,
-              decoration: const InputDecoration(
-                  labelText: 'Contact Person', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _phoneController,
-              decoration: const InputDecoration(
-                  labelText: 'Phone', border: OutlineInputBorder()),
-              keyboardType: TextInputType.phone,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _emailController,
-              decoration: const InputDecoration(
-                  labelText: 'Email', border: OutlineInputBorder()),
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _addressController,
-              decoration: const InputDecoration(
-                  labelText: 'Address', border: OutlineInputBorder()),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _cityController,
-                    decoration: const InputDecoration(
-                        labelText: 'City', border: OutlineInputBorder()),
+      body: AppBackground(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionHeader('Party details', subtitle: 'Identity and business type'),
+                            const SizedBox(height: 14),
+                            _fieldGrid((w) => [
+                              _formField(w, _nameController, 'Name *',
+                                  icon: Icons.person_rounded,
+                                  validator: (v) => v?.trim().isEmpty ?? true ? 'Required' : null),
+                              SizedBox(
+                                width: w,
+                                child: DropdownButtonFormField<String>(
+                                  value: _type,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Type *',
+                                    prefixIcon: Icon(Icons.category_rounded, size: 19),
+                                  ),
+                                  items: const ['CUSTOMER', 'VENDOR', 'BOTH']
+                                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                                      .toList(),
+                                  onChanged: (v) => setState(() => _type = v!),
+                                ),
+                              ),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionHeader('Tax & contact', subtitle: 'Registration details and how to reach them'),
+                            const SizedBox(height: 14),
+                            _fieldGrid((w) => [
+                              _formField(w, _gstinController, 'GSTIN', icon: Icons.receipt_long_rounded),
+                              _formField(w, _panController, 'PAN', icon: Icons.credit_card_rounded),
+                              _formField(w, _contactPersonController, 'Contact Person', icon: Icons.badge_rounded),
+                              _formField(w, _phoneController, 'Phone',
+                                  icon: Icons.phone_rounded, keyboardType: TextInputType.phone),
+                              _formField(w, _emailController, 'Email',
+                                  icon: Icons.mail_rounded, keyboardType: TextInputType.emailAddress),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionHeader('Address', subtitle: 'Where this party is located'),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _addressController,
+                              decoration: const InputDecoration(
+                                labelText: 'Address',
+                                prefixIcon: Icon(Icons.home_rounded, size: 19),
+                              ),
+                              maxLines: 2,
+                            ),
+                            const SizedBox(height: 12),
+                            _fieldGrid((w) => [
+                              _formField(w, _cityController, 'City', icon: Icons.location_city_rounded),
+                              _formField(w, _stateController, 'State', icon: Icons.map_rounded),
+                              _formField(w, _pincodeController, 'Pincode',
+                                  icon: Icons.markunread_mailbox_rounded, keyboardType: TextInputType.number),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionHeader('Financials', subtitle: 'Credit and opening balance settings'),
+                            const SizedBox(height: 14),
+                            _fieldGrid((w) => [
+                              _formField(w, _creditLimitController, 'Credit Limit',
+                                  icon: Icons.account_balance_wallet_rounded,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                              _formField(w, _paymentTermsController, 'Payment Terms (days)',
+                                  icon: Icons.schedule_rounded,
+                                  keyboardType: TextInputType.number,
+                                  validator: (v) =>
+                                      (int.tryParse(v ?? '') ?? -1) < 0 ? 'Must be >= 0' : null),
+                              _formField(w, _openingBalanceController, 'Opening Balance',
+                                  icon: Icons.payments_rounded,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      PrimaryButton(
+                        label: isEdit ? 'Update' : 'Create',
+                        icon: isEdit ? Icons.save_rounded : Icons.add_rounded,
+                        onPressed: _save,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextFormField(
-                    controller: _stateController,
-                    decoration: const InputDecoration(
-                        labelText: 'State', border: OutlineInputBorder()),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _pincodeController,
-              decoration: const InputDecoration(
-                  labelText: 'Pincode', border: OutlineInputBorder()),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _creditLimitController,
-                    decoration: const InputDecoration(
-                        labelText: 'Credit Limit', border: OutlineInputBorder()),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextFormField(
-                    controller: _paymentTermsController,
-                    decoration: const InputDecoration(
-                        labelText: 'Payment Terms (days)',
-                        border: OutlineInputBorder()),
-                    keyboardType: TextInputType.number,
-                    validator: (v) =>
-                        (int.tryParse(v ?? '') ?? -1) < 0 ? 'Must be >= 0' : null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _openingBalanceController,
-              decoration: const InputDecoration(
-                  labelText: 'Opening Balance', border: OutlineInputBorder()),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _save,
-              child: Text(isEdit ? 'Update' : 'Create'),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// Responsive two-column field grid inside a card.
+  Widget _fieldGrid(List<Widget> Function(double fieldWidth) fields) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final cols = w >= 620 ? 2 : 1;
+        final fw = (w - (cols - 1) * 12) / cols;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: fields(fw),
+        );
+      },
     );
   }
 
@@ -257,4 +268,26 @@ class _PartyFormState extends State<PartyForm> {
       }
     }
   }
+}
+
+Widget _formField(
+  double width,
+  TextEditingController c,
+  String label, {
+  IconData? icon,
+  TextInputType? keyboardType,
+  String? Function(String?)? validator,
+}) {
+  return SizedBox(
+    width: width,
+    child: TextFormField(
+      controller: c,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: icon == null ? null : Icon(icon, size: 19),
+      ),
+      keyboardType: keyboardType,
+      validator: validator,
+    ),
+  );
 }
