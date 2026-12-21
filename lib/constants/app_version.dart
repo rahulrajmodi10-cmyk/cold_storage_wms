@@ -4,8 +4,8 @@
 class AppVersion {
   AppVersion._();
 
-  static const String version = '1.3.1';
-  static const int buildNumber = 4;
+  static const String version = '1.3.2';
+  static const int buildNumber = 5;
 
   /// pubspec-style version, e.g. `1.3.0+3`.
   static const String full = '$version+$buildNumber';

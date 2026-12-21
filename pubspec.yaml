@@ -1,6 +1,6 @@
 name: cold_storage_wms
 description: Cold Storage Warehouse Management System with Accounts, Finance, Logistics, AI Camera, Gatepass & Barcode
-version: 1.3.1+4
+version: 1.3.2+5
 environment:
   sdk: '>=3.2.0 <4.0.0'
 

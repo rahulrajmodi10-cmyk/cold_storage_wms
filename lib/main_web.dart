@@ -1,6 +1,8 @@
 // lib/main_web.dart - Web-compatible entry point
 // Uses sqflite_common_ffi_web and conditional imports for web
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -105,6 +107,7 @@ void _setupServiceLocator(Database db) {
   getIt.registerSingleton<LocationService>(LocationService(db));
   getIt.registerSingleton<StockLoanService>(StockLoanService(db));
   getIt.registerSingleton<SyncService>(SyncService(db));
+  unawaited(getIt<SyncService>().startAutoSync());
   getIt.registerSingleton<StorageMapService>(StorageMapService(db));
   getIt.registerSingleton<TemperatureService>(TemperatureService(db));
   getIt.registerSingleton<ReceivingService>(ReceivingService(db));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -63,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _syncBusy = false;
   String _syncStatus = 'Not configured';
   int _syncPending = 0;
+  StreamSubscription<SyncStatus>? _syncSub;
   String _printerConn = 'NETWORK';
   bool _notifyTemp = true;
   bool _notifyExpiry = true;
@@ -76,6 +78,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _load();
+    try {
+      _syncSub = _resolveSyncService().statusStream.listen((s) {
+        if (!mounted) return;
+        setState(() {
+          _syncPending = s.pending;
+          if (s.message != null && s.message!.isNotEmpty) {
+            _syncStatus = s.message!;
+          }
+        });
+      });
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -99,7 +112,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _cameraRtsp.text = p.getString('camera_rtsp') ?? '';
     _sensorEndpoint.text = p.getString('sensor_endpoint') ?? '';
     _sensorName.text = p.getString('sensor_name') ?? 'WiFi Sensor 1';
-    _syncUrlC.text = p.getString('sync_server_url') ?? '';
+    _syncUrlC.text = p.getString('sync_server_url') ??
+        SyncService.defaultServerUrl;
+    _syncUserC.text = p.getString(SyncService.keyUsername) ?? 'admin';
     _syncDeviceC.text = p.getString('sync_device_name') ?? '';
     _syncAuto = p.getBool('sync_auto') ?? true;
     _notifyTemp = p.getBool('notify_temp') ?? true;
@@ -134,11 +149,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _syncDeviceC.text.trim().isEmpty ? null : _syncDeviceC.text.trim(),
       );
       await _resolveSyncService().startAutoSync();
+      final sync = _resolveSyncService();
+      final pending = await sync.pendingCount();
       if (!mounted) return;
+      _syncPassC.clear();
       setState(() {
+        _syncPending = pending;
         _syncStatus = 'Logged in to sync server';
-        _msg = 'Device logged in. Tap Sync now.';
+        _msg = 'Device logged in. Syncing live changes…';
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Connected — realtime sync is active on this device'),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _msg = 'Sync login failed: $e');
@@ -154,6 +178,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         _syncPending = result.pending;
+        _syncStatus = result.skipped
+            ? 'Not configured'
+            : result.ok
+                ? 'Synced — live sync active'
+                : 'Offline — ${result.pending} change(s) queued';
         _msg = result.skipped
             ? 'Sync skipped: ${result.reason}'
             : result.ok
@@ -444,6 +473,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _syncSub?.cancel();
     _syncUrlC.dispose();
     _syncDeviceC.dispose();
     _syncUserC.dispose();
@@ -915,14 +945,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'Keep every device on the same shared data'),
                       const SizedBox(height: 8),
                       const Text(
-                        'Works fully offline: entries queue on this device and sync automatically when internet/LAN is reachable. Log in the same server URL on every device for realtime shared data.',
+                        'Works fully offline: entries queue on this device and sync automatically when online. Every device logs in with the same server username and password; changes appear on the other devices in realtime.',
                         style: TextStyle(
                             fontSize: 12, height: 1.45, color: AppColors.muted),
                       ),
                       const SizedBox(height: 12),
                       _fieldGrid((w) => [
                             _fieldBox(w, _syncUrlC,
-                                'Sync server URL (e.g. http://192.168.1.10:8080)',
+                                'Sync server URL (pre-filled hosted server)',
                                 icon: Icons.cloud_rounded),
                             _fieldBox(
                                 w, _syncDeviceC, 'Device name (this device)',

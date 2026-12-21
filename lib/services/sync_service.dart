@@ -66,6 +66,13 @@ class SyncService {
 
   static const String keyServerUrl = 'sync_server_url';
   static const String keyToken = 'sync_token';
+  static const String keyUsername = 'sync_username';
+
+  /// Hosted sync backend (Neon Functions + Postgres). The URL is
+  /// pre-filled on every device, so multi-device login only needs the
+  /// server username/password in Settings → Multi-device sync.
+  static const String defaultServerUrl =
+      'https://br-shy-water-bn3ez0pw-sync.compute.c-10.us-east-2.aws.neon.tech';
   static const String keyDeviceId = 'sync_device_id';
   static const String keyDeviceName = 'sync_device_name';
   static const String keyCursor = 'sync_cursor';
@@ -88,8 +95,9 @@ class SyncService {
   final StreamController<SyncStatus> _statusCtrl = StreamController<SyncStatus>.broadcast();
   Stream<SyncStatus> get statusStream => _statusCtrl.stream;
 
-  Timer? _timer;
   bool _syncing = false;
+  bool _autoRunning = false;
+  int _autoGeneration = 0;
   final Map<String, Set<String>> _columnCache = {};
 
   void _emit(SyncStatus status) {
@@ -115,7 +123,16 @@ class SyncService {
 
   Future<bool> get isConfigured async {
     final prefs = await _prefs;
-    return (prefs.getString(keyServerUrl) ?? '').isNotEmpty && (prefs.getString(keyToken) ?? '').isNotEmpty;
+    final base = (prefs.getString(keyServerUrl) ?? '').trim();
+    return (base.isNotEmpty || defaultServerUrl.isNotEmpty) &&
+        (prefs.getString(keyToken) ?? '').isNotEmpty;
+  }
+
+  /// Server URL to use: the user-configured value, else the hosted backend.
+  Future<String> _baseUrl() async {
+    final prefs = await _prefs;
+    final stored = (prefs.getString(keyServerUrl) ?? '').trim();
+    return stored.isNotEmpty ? stored : defaultServerUrl;
   }
 
   Future<int> pendingCount() async {
@@ -162,6 +179,10 @@ class SyncService {
   }) async {
     final prefs = await _prefs;
     var base = serverUrl.trim();
+    if (base.isEmpty) {
+      base = (prefs.getString(keyServerUrl) ?? '').trim();
+    }
+    if (base.isEmpty) base = defaultServerUrl;
     while (base.endsWith('/')) {
       base = base.substring(0, base.length - 1);
     }
@@ -173,7 +194,7 @@ class SyncService {
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'username': username, 'password': password, 'deviceName': name, 'deviceId': id}),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
       String msg = 'Server login failed (${response.statusCode})';
       try {
@@ -187,9 +208,12 @@ class SyncService {
     if (token == null || token.isEmpty) throw Exception('Server did not return a token');
     _normalizeUrl(prefs, base);
     await prefs.setString(keyToken, token);
+    await prefs.setString(keyUsername, username.trim());
     await prefs.setString(keyDeviceName, name);
     await prefs.setString(keyDeviceId, (body['deviceId'] as String?) ?? id);
     _emit(await currentStatus(message: 'Logged in to sync server'));
+    // Kick off the live long-poll loop immediately after login.
+    unawaited(startAutoSync());
   }
 
   // -------------------------------------------------------------------------
@@ -358,7 +382,7 @@ class SyncService {
           headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
           body: jsonEncode({'deviceId': myDeviceId, 'changes': changes}),
         )
-        .timeout(const Duration(seconds: 30));
+        .timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
       throw Exception('Push failed (${response.statusCode})');
     }
@@ -393,7 +417,7 @@ class SyncService {
       });
       final response = await _http
           .get(uri, headers: {'Authorization': 'Bearer $token'})
-          .timeout(Duration(seconds: timeoutSec + 20));
+          .timeout(Duration(seconds: timeoutSec + 45));
       if (response.statusCode != 200) {
         throw Exception('Pull failed (${response.statusCode})');
       }
@@ -554,7 +578,7 @@ class SyncService {
         }
       }
       final prefs = await _prefs;
-      final base = (prefs.getString(keyServerUrl) ?? '').trim();
+      final base = await _baseUrl();
       final token = prefs.getString(keyToken) ?? '';
       if (base.isEmpty || token.isEmpty) {
         _emit(await currentStatus(message: 'Sync not configured'));
@@ -577,22 +601,36 @@ class SyncService {
     }
   }
 
-  /// Starts periodic auto-sync (every 20s) when configured.
+  /// Starts the live background sync loop when configured. Keeps a
+  /// long-poll `/sync/pull` open continuously: another device's change
+  /// arrives within about a second (realtime shared data). Offline
+  /// failures back off to 5-second retries.
   /// Safe to call repeatedly; reads the `sync_auto` preference.
   Future<void> startAutoSync() async {
-    if (_timer != null) return;
+    if (_autoRunning) return;
     final prefs = await _prefs;
     if (!(prefs.getBool(keyAutoSync) ?? true)) return;
     if (!await isConfigured) return;
-    unawaited(syncNow());
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
-      unawaited(syncNow(longPoll: true));
-    });
+    _autoRunning = true;
+    final generation = ++_autoGeneration;
+    unawaited(_autoLoop(generation));
+  }
+
+  Future<void> _autoLoop(int generation) async {
+    while (_autoRunning && generation == _autoGeneration) {
+      final result = await syncNow(longPoll: true);
+      if (!_autoRunning || generation != _autoGeneration) break;
+      await Future<void>.delayed(
+        result.ok
+            ? const Duration(milliseconds: 300)
+            : const Duration(seconds: 5),
+      );
+    }
   }
 
   void stopAutoSync() {
-    _timer?.cancel();
-    _timer = null;
+    _autoRunning = false;
+    _autoGeneration++;
   }
 
   Future<void> setAutoSync(bool enabled) async {

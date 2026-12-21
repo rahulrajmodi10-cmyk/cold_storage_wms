@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.2+5 — 2026-12-21
+
+### Added
+- Hosted multi-device sync backend on Neon Functions + Postgres (`sync_backend/`): per-device login (`/auth/login`), push (`/sync/push`), long-poll pull (`/sync/pull`), device list/revoke, CORS, last-write-wins.
+- Sync server URL is pre-filled in Settings → Multi-device sync; only server username/password and device name are needed on each device.
+
+### Changed
+- Auto-sync now runs a continuous long-poll loop, so changes from another device appear within about a second (realtime shared data) instead of waiting for a 20-second timer.
+- Sync login immediately starts live sync; Settings shows live sync status and pending count.
+
+### Fixed
+- Multi-device sync login now works out of the box against the hosted backend (default server URL baked in).
+- CI Android build: Gradle wrapper URL now points to services.gradle.org instead of a local `/root/.gradle` path.
+
 ## 1.3.1+4 — 2026-12-20
 
 ### Added
