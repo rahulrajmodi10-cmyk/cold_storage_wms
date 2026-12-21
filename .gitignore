@@ -6,6 +6,10 @@ pubspec.lock
 
 # Android
 android/local.properties
+android/.gradle/
+android/gradle_err.txt
+android/gradle.properties.bak
+android/app/src/main/jniLibs/
 
 # IDE
 .idea/
@@ -20,4 +24,21 @@ android/local.properties
 android_logs*/
 run_logs*/
 web_logs*/
-android/keystore/debug.keystore
+*.log
+
+# Secrets / signing (keep local only)
+key.properties
+android/key.properties
+keystore/
+*.jks
+*.keystore
+
+# Local tool/build junk
+.gradle/
+/gradle/
+/.openclaude/
+/.probe/
+/mock_protolog/
+/gradlew
+/gradlew.jar
+local.properties

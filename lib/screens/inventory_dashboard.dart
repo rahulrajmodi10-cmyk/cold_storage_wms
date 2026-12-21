@@ -413,6 +413,17 @@ class _InventoryDashboardState extends State<InventoryDashboard> {
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
+  /// Format [ms] as time string. Uses 24‑hour if [is24h] is true, otherwise 12‑hour with AM/PM.
+  String _formatTime(int ms, {bool is24h = false}) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    if (is24h) {
+      return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+    final hour = d.hour % 12;
+    final amPm = d.hour < 12 ? 'AM' : 'PM';
+    return '${hour == 0 ? 12 : hour}.${d.minute.toString().padLeft(2, '0')} $amPm';
+  }
+
   Color _statusColor(String status) {
     switch (status) {
       case 'IN_STOCK':

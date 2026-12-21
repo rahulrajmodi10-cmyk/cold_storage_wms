@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1+4 — 2026-12-20
+
+### Added
+- `tool/release_apk.sh`: LedgerMate-style release builder that bumps `version: X.Y.Z+B` (+ matching app version), runs tests, builds a single arm64 release APK with `versionCode == build number`, verifies badging, and packages `/sdcard/Download/ColdStorageWMS/<version>/` with README, notes and optional DEBUG APK.
+- Root `/sdcard/Download/ColdStorageWMS/README.txt` pointing at the latest version folder.
+
+### Changed
+- Android release artifacts now follow LedgerMate's single-APK layout (`ColdStorageWMS-<version>.apk`) instead of split-ABI APKs/AAB.
+- CI Android build produces the single arm64 APK; the automatic tag release job was removed so CI cannot overwrite locally signed release assets.
+
 ## 1.3.0+3 — 2026-12-20
 
 ### Added

@@ -3,6 +3,7 @@
 import 'package:sqflite/sqflite.dart';
 import '../models/finance_models.dart';
 import 'base_repository.dart';
+import '../constants/payment_modes.dart';
 import '../constants/entity_types.dart';
 import 'query_builder.dart';
 

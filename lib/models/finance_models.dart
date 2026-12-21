@@ -1,6 +1,7 @@
 // lib/models/finance_models.dart
 
 import 'base_model.dart';
+import 'utils/timestamp.dart';
 
 class ChartOfAccount with BaseModel {
   @override
@@ -357,6 +358,10 @@ class Payment with BaseModel {
   int? createdAt;
   @override
   int? updatedAt;
+
+  /// Formatted creation timestamp using the app-wide [formatDateTime] utility.
+  /// Example: "25 Dec 2024 2:35 PM"
+  String get createdAtTimestamp => formatDateTime(createdAt ?? 0);
 
   Payment({
     this.id,
