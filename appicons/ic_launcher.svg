@@ -1,79 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#05202F"/>
-      <stop offset="55%" style="stop-color:#0A4658"/>
-      <stop offset="100%" style="stop-color:#0E7490"/>
+      <stop offset="0%" style="stop-color:#041C2C"/>
+      <stop offset="45%" style="stop-color:#0A4A5E"/>
+      <stop offset="100%" style="stop-color:#0EA5C6"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#67E8F9"/>
-      <stop offset="100%" style="stop-color:#38BDF8"/>
+    <linearGradient id="bg2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#0B7285" stop-opacity="0.0"/>
+      <stop offset="100%" style="stop-color:#67E8F9" stop-opacity="0.25"/>
     </linearGradient>
-    <filter id="glow" x="-10%" y="-10%" width="130%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
+    <linearGradient id="boxTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#E8FBFF"/>
+      <stop offset="100%" style="stop-color:#BFEFFF"/>
+    </linearGradient>
+    <linearGradient id="boxLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#8ED8EA"/>
+      <stop offset="100%" style="stop-color:#4BAFC8"/>
+    </linearGradient>
+    <linearGradient id="boxRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#5FC4DA"/>
+      <stop offset="100%" style="stop-color:#2A8FA8"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFFFFF"/>
+      <stop offset="100%" style="stop-color:#A5F3FC"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" style="stop-color:#67E8F9" stop-opacity="0.35"/>
+      <stop offset="100%" style="stop-color:#67E8F9" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-5%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#02131D" flood-opacity="0.35"/>
+    </filter>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
   </defs>
+
   <!-- Background -->
-  <rect x="32" y="32" width="448" height="448" rx="108" ry="108" fill="url(#bg)"/>
-  <!-- subtle inner highlight -->
-  <rect x="44" y="44" width="424" height="424" rx="98" ry="98" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="2"/>
-  <!-- decorative frost circles -->
-  <circle cx="400" cy="112" r="56" fill="#67E8F9" fill-opacity="0.06"/>
-  <circle cx="108" cy="410" r="72" fill="#67E8F9" fill-opacity="0.05"/>
+  <rect x="64" y="64" width="896" height="896" rx="220" ry="220" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="220" ry="220" fill="url(#glow)"/>
+  <rect x="64" y="64" width="896" height="896" rx="220" ry="220" fill="url(#bg2)"/>
+  <!-- inner border -->
+  <rect x="88" y="88" width="848" height="848" rx="196" ry="196" fill="none" stroke="#A5F3FC" stroke-opacity="0.18" stroke-width="3"/>
 
-  <!-- Snowflake -->
-  <g transform="translate(256 236)" stroke="#EAFBFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <!-- main axes -->
-    <line x1="0" y1="-130" x2="0" y2="130"/>
-    <line x1="-112.6" y1="-65" x2="112.6" y2="65"/>
-    <line x1="-112.6" y1="65" x2="112.6" y2="-65"/>
-    <!-- branch tips vertical -->
-    <polyline points="-28,-96 0,-124 28,-96"/>
-    <polyline points="-28,96 0,124 28,96"/>
-    <!-- branch tips diag 1 -->
-    <polyline points="-74,-72 -104,-68 -100,-38"/>
-    <polyline points="74,72 104,68 100,38"/>
-    <!-- branch tips diag 2 -->
-    <polyline points="-74,72 -104,68 -100,38"/>
-    <polyline points="74,-72 104,-68 100,-38"/>
-    <!-- mid branches -->
-    <line x1="-22" y1="-60" x2="0" y2="-78"/>
-    <line x1="22" y1="-60" x2="0" y2="-78"/>
-    <line x1="-22" y1="60" x2="0" y2="78"/>
-    <line x1="22" y1="60" x2="0" y2="78"/>
+  <!-- Decorative frost rings -->
+  <circle cx="760" cy="240" r="140" fill="none" stroke="#67E8F9" stroke-opacity="0.10" stroke-width="2"/>
+  <circle cx="760" cy="240" r="100" fill="none" stroke="#67E8F9" stroke-opacity="0.10" stroke-width="2"/>
+  <circle cx="250" cy="800" r="120" fill="none" stroke="#67E8F9" stroke-opacity="0.08" stroke-width="2"/>
 
-    <line x1="-52" y1="-50" x2="-70" y2="-38"/>
-    <line x1="-64" y1="-16" x2="-70" y2="-38"/>
-    <line x1="52" y1="50" x2="70" y2="38"/>
-    <line x1="64" y1="16" x2="70" y2="38"/>
-
-    <line x1="-52" y1="50" x2="-70" y2="38"/>
-    <line x1="-64" y1="16" x2="-70" y2="38"/>
-    <line x1="52" y1="-50" x2="70" y2="-38"/>
-    <line x1="64" y1="-16" x2="70" y2="-38"/>
+  <!-- Sparkles -->
+  <g fill="#D6F9FF">
+    <circle cx="210" cy="250" r="10" opacity="0.9"/>
+    <circle cx="820" cy="700" r="8" opacity="0.7"/>
+    <circle cx="760" cy="760" r="5" opacity="0.6"/>
+    <circle cx="270" cy="740" r="6" opacity="0.6"/>
+    <circle cx="830" cy="360" r="5" opacity="0.5"/>
+  </g>
+  <!-- sparkle crosses -->
+  <g stroke="#D6F9FF" stroke-width="5" stroke-linecap="round" opacity="0.8">
+    <line x1="210" y1="230" x2="210" y2="270"/>
+    <line x1="190" y1="250" x2="230" y2="250"/>
+    <line x1="820" y1="684" x2="820" y2="716"/>
+    <line x1="804" y1="700" x2="836" y2="700"/>
   </g>
 
-  <!-- Center storage box -->
-  <g transform="translate(256 236)" filter="url(#glow)">
-    <polygon points="0,-46 48,-22 48,28 0,52 -48,28 -48,-22" fill="#0B7285" fill-opacity="0.95" stroke="#A5F3FC" stroke-width="4" stroke-linejoin="round"/>
-    <polyline points="-48,-22 0,2 48,-22" fill="none" stroke="#A5F3FC" stroke-width="4" stroke-linejoin="round"/>
-    <line x1="0" y1="2" x2="0" y2="52" stroke="#A5F3FC" stroke-width="4"/>
-    <!-- box highlight -->
-    <polygon points="0,-46 48,-22 0,2 -48,-22" fill="#67E8F9" fill-opacity="0.18"/>
+  <!-- Cold air waves (top) -->
+  <g fill="none" stroke="#A5F3FC" stroke-width="10" stroke-linecap="round" opacity="0.55">
+    <path d="M 390 210 C 410 180, 450 180, 470 210 C 490 240, 530 240, 550 210" />
+    <path d="M 450 170 C 470 140, 510 140, 530 170 C 550 200, 590 200, 610 170" opacity="0.7"/>
+    <path d="M 330 250 C 350 225, 385 225, 405 250" opacity="0.5"/>
   </g>
 
-  <!-- small sparkle dots -->
-  <g fill="#A5F3FC">
-    <circle cx="122" cy="150" r="5" fill-opacity="0.9"/>
-    <circle cx="398" cy="360" r="4" fill-opacity="0.7"/>
-    <circle cx="146" cy="352" r="3.5" fill-opacity="0.6"/>
-    <circle cx="370" cy="170" r="3" fill-opacity="0.6"/>
+  <!-- Warehouse/Storage crate (isometric) -->
+  <g filter="url(#shadow)">
+    <!-- Left face -->
+    <polygon points="292,470 512,580 512,790 292,680" fill="url(#boxLeft)"/>
+    <!-- Right face -->
+    <polygon points="732,470 512,580 512,790 732,680" fill="url(#boxRight)"/>
+    <!-- Top face -->
+    <polygon points="512,350 732,470 512,580 292,470" fill="url(#boxTop)"/>
+    <!-- Inner edges -->
+    <polyline points="292,470 512,580 732,470" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="5" stroke-linejoin="round"/>
+    <line x1="512" y1="580" x2="512" y2="790" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="5"/>
+    <!-- crate planks left -->
+    <line x1="292" y1="540" x2="512" y2="650" stroke="#0A4A5E" stroke-opacity="0.18" stroke-width="4"/>
+    <line x1="292" y1="610" x2="512" y2="720" stroke="#0A4A5E" stroke-opacity="0.18" stroke-width="4"/>
+    <!-- crate planks right -->
+    <line x1="732" y1="540" x2="512" y2="650" stroke="#04202E" stroke-opacity="0.15" stroke-width="4"/>
+    <line x1="732" y1="610" x2="512" y2="720" stroke="#04202E" stroke-opacity="0.15" stroke-width="4"/>
+    <!-- door/detail on right face -->
+    <polygon points="585,600 680,552 680,660 585,708" fill="#0E6A80" fill-opacity="0.18" stroke="#D9F7FF" stroke-opacity="0.45" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="655" cy="625" r="7" fill="#D9F7FF" fill-opacity="0.8"/>
+    <!-- label on left face -->
+    <polygon points="340,560 455,618 455,680 340,622" fill="#FFFFFF" fill-opacity="0.22" stroke="#D9F7FF" stroke-opacity="0.4" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="360" y1="595" x2="430" y2="630" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="5" stroke-linecap="round"/>
+    <line x1="360" y1="620" x2="410" y2="645" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round"/>
   </g>
 
-  <!-- Bottom label bar hint (subtle) -->
-  <text x="256" y="430" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#E0F7FA" letter-spacing="6">COLD STORE</text>
+  <!-- Snowflake badge (top center, overlapping box) -->
+  <g transform="translate(512 355)">
+    <circle cx="0" cy="0" r="118" fill="#063A4A" fill-opacity="0.35"/>
+    <circle cx="0" cy="0" r="108" fill="#0A5F75" fill-opacity="0.25" stroke="#A5F3FC" stroke-opacity="0.35" stroke-width="3"/>
+    <!-- snowflake arms -->
+    <g stroke="url(#snow)" stroke-width="16" stroke-linecap="round" fill="none" filter="url(#softGlow)">
+      <line x1="0" y1="-82" x2="0" y2="82"/>
+      <line x1="-71" y1="-41" x2="71" y2="41"/>
+      <line x1="-71" y1="41" x2="71" y2="-41"/>
+      <!-- tips -->
+      <polyline points="-20,-58 0,-82 20,-58"/>
+      <polyline points="-20,58 0,82 20,58"/>
+      <polyline points="-46,-46 -68,-42 -64,-20"/>
+      <polyline points="46,46 68,42 64,20"/>
+      <polyline points="-46,46 -68,42 -64,20"/>
+      <polyline points="46,-46 68,-42 64,-20"/>
+      <!-- small inner branches -->
+      <polyline points="-14,-32 0,-44 14,-32"/>
+      <polyline points="-14,32 0,44 14,32"/>
+      <polyline points="-30,-26 -42,-18 -42,-4"/>
+      <polyline points="30,26 42,18 42,4"/>
+      <polyline points="-30,26 -42,18 -42,4"/>
+      <polyline points="30,-26 42,-18 42,-4"/>
+    </g>
+    <!-- center jewel -->
+    <circle cx="0" cy="0" r="18" fill="#E9FDFF"/>
+    <circle cx="0" cy="0" r="10" fill="#67E8F9"/>
+  </g>
+
+  <!-- Subtle floor shadow -->
+  <ellipse cx="512" cy="835" rx="230" ry="38" fill="#02131D" fill-opacity="0.28"/>
 </svg>
