@@ -2,7 +2,7 @@
 // Keep in sync with the `mode` field in [Payment] and the dropdown items in
 // [StockLoanService.recordDisbursement] / [PaymentService.createPayment].
 
-enum class PaymentMode {
+enum PaymentMode {
   cash('CASH'),
   bank('BANK'),
   upi('UPI'),
@@ -15,26 +15,13 @@ enum class PaymentMode {
 
   @override
   String toString() => label;
-}
 
-// Convenience: human-readable list for UI dropdowns.
-extension PaymentModeList on PaymentMode {
-  static const List<PaymentMode> values = [
-    PaymentMode.cash,
-    PaymentMode.bank,
-    PaymentMode.upi,
-    PaymentMode.card,
-    PaymentMode.cheque,
-  ];
-}
-
-// Resolve a [PaymentMode] from a string (e.g. from DB or form input).
-PaymentMode fromString(String label) {
-  for (final m in PaymentMode.values) {
-    if (m.label == label) return m;
+  /// Resolve a [PaymentMode] from a string label (falls back to cash).
+  static PaymentMode fromString(String? label) {
+    final normalized = (label ?? '').trim().toUpperCase();
+    for (final mode in PaymentMode.values) {
+      if (mode.label == normalized) return mode;
+    }
+    return PaymentMode.cash;
   }
-  return PaymentMode.cash; // fallback
 }
-
-// Return the label string (what's stored in DB / shown in UI).
-String getLabel() => label;

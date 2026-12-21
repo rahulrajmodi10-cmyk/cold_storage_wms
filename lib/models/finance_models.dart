@@ -1,7 +1,7 @@
 // lib/models/finance_models.dart
 
 import 'base_model.dart';
-import 'utils/timestamp.dart';
+import '../utils/timestamp.dart';
 
 class ChartOfAccount with BaseModel {
   @override
